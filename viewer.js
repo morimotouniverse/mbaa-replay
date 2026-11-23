@@ -1199,6 +1199,10 @@ const PREWARM = !HASH && !CAPTURE && Q.get('reuse') !== '0' && !Q.get('files');
 const call = (s, f, ...a) => s.M.ccall(f, 'number', a.map(() => 'number'), a);
 
 let play;  // (the engine worker's: set by the worker block below)
+// set mode (M5 site, harness-design/own_runtime/online/SITE.md): ?set=<a set file (.mbsf) URL> or ?setws=<a watch relay's
+// WebSocket URL .../v1/watch/<key>>, a test flag no live page links; the engine worker block sets it. Without either
+// flag nothing of it runs
+let setStart = null;
 // the hash run's results on the page (the engine worker posts them here): window.__mbaaHash (browser_hash.py reads it)
 // and the state / audio CSVs as download links
 function hashDone(name, h) {
@@ -7188,6 +7192,7 @@ async function main() {
       return startItem(Math.min(pl.items.length, Math.max(1, +(Q.get('i') || 1))) - 1);
     } catch (e) { status(`could not load the playlist: ${e.message}`); return; }
   }
+  if ((Q.get('set') || Q.get('setws')) && setStart) return setStart();
   if (autoload) {
     window.__mbaaRepUrl = autoload;
     const file = new File([await (await fetch(autoload)).arrayBuffer()], autoload);
@@ -7506,6 +7511,9 @@ window.__mbaaLab = { set: c => labApply(c), info: () => labInfo() };
     }
     E.ready = new Promise(r => { E.readyGo = r; });
     E.upGo();
+    // (the comments' clock: this page's now() to the engine's thread every 2 s, so its measure of the distance between
+    // the two clocks (engine_tail.js engOvClock: the smallest seen) is good before the first comment and stays so)
+    setInterval(() => E.w.postMessage({ cmd: 'ovClock', now: performance.now() }), 2000);
     const ls = {};
     try { for (const k of ['s3dq', 'xlight']) { const v = localStorage.getItem(k); if (v !== null) ls[k] = v; } } catch (e) {}
     E.w.postMessage({ cmd: 'init', off, search: location.search, wasmV: wasmV(), man, viewer: VIEWER, ui: { ...ui }, lowmem: LOWMEM, swKeep: SW_KEEP, fbOn: fb.on, ls, live: LIVE, page: pageNow() }, off ? [off] : []);
@@ -7638,6 +7646,7 @@ window.__mbaaLab = { set: c => labApply(c), info: () => labInfo() };
         else { liveExtApi[d.kind](null, E.extTok.get(d.wtok)); E.extTok.delete(d.wtok); }
         break;
       case 'error': E.errors.push(`${d.cmd}: ${d.msg}`); console.error(`engine ${d.cmd}:`, d.msg); break;
+      case 'setSt': setUiPut(d.set); break;  // (set mode only: setStart)
       // ---- live (the worker's liveBegin poll): the page's halves ----
       case 'liveNet': Object.assign(liveNet, { fails: d.fails, notice: d.notice, troubleAt: d.trouble }); liveNoticeShow(); break;
       case 'liveList': liveListGot(d.l); break;
@@ -7801,7 +7810,7 @@ window.__mbaaLab = { set: c => labApply(c), info: () => labInfo() };
       _malloc: n => { const p = MEM0 + (++E.ov.memN) * 16; E.ov.mem.set(p, null); return p; },
       _free: p => { if (E.ov.mem.delete(p)) E.w.postMessage({ cmd: 'memFree', p }); },
       _viewer_ov_buf: () => OVBUF,
-      _viewer_ov_font_face(f, p, len) { const b = E.ov.mem.get(p); if (b) E.ov.faces[f] = ttf(b); E.w.postMessage({ cmd: 'fn', f: '_viewer_ov_font_face', a: [f, p, len] }); },
+      _viewer_ov_font_face(f, p, len) { const b = E.ov.mem.get(p); if (b) E.ov.faces[f] = ttf(b); E.w.postMessage({ cmd: 'fn', f: '_viewer_ov_font_face', a: [f, p, len], now: performance.now() }); },
       _viewer_ov_font(p, len) { this._viewer_ov_font_face(0, p, len); },
       _viewer_ov_has: cp => (E.st && E.st.ovf === 0 ? 0 : E.ov.faces[0] && E.ov.faces[0].glyph(cp) ? 1 : 0),
       _viewer_ov_measure_face(n, px, f) { return ovMeasure(this, n, px, f); },
@@ -7826,7 +7835,9 @@ window.__mbaaLab = { set: c => labApply(c), info: () => labInfo() };
           const c = new OffscreenCanvas(b.width, b.height), g = c.getContext('2d'); g.drawImage(b, 0, 0);
           return { width: b.width, height: b.height, px: g.getImageData(0, 0, b.width, b.height).data };
         });
-        E.w.postMessage({ cmd: 'ovLists', ...m, origin: performance.timeOrigin });  // (origin: the wall clock of its comments is this page's)
+        // (now: this page's clock as the message leaves. The comments' wall clock is this page's performance.now(); the
+        // engine's thread finds how far its own performance.now() is from it out of these stamps: engine_tail.js engOvClock)
+        E.w.postMessage({ cmd: 'ovLists', ...m, now: performance.now() });
       },
       _viewer_box_count: () => (E.st && E.st.boxes ? E.st.boxes.length / 5 : 0), _viewer_boxes: () => BOXES,
       _viewer_input_count: () => (E.st && E.st.inputs ? E.st.inputs.length / 5 : 0), _viewer_inputs: () => INPUTS,
@@ -7840,7 +7851,7 @@ window.__mbaaLab = { set: c => labApply(c), info: () => labInfo() };
       _viewer_radio_stage_id: () => (E.st ? E.st.rsid : 0),
     };
     // (any other module function: sent over, fire and forget (the page's setters: overlay clock, comments on, represent))
-    return new Proxy(base, { get: (t, k) => (k in t ? t[k] : typeof k === 'string' && k.startsWith('_viewer_') ? (...a) => { E.w.postMessage({ cmd: 'fn', f: k, a }); return 0; } : undefined) });
+    return new Proxy(base, { get: (t, k) => (k in t ? t[k] : typeof k === 'string' && k.startsWith('_viewer_') ? (...a) => { E.w.postMessage({ cmd: 'fn', f: k, a, now: performance.now() }); return 0; } : undefined) });
   }
   // kept matches (switch back, liveKeepTake / liveKeptPoll / liveBackTake / liveResumeApply): the worker's. The page keeps a
   // stand-in of the kept match for startLive's choice and start()'s files (its boot tape and name from the page's session
@@ -7982,6 +7993,74 @@ window.__mbaaLab = { set: c => labApply(c), info: () => labInfo() };
   const framebarSet0 = framebarSet;
   framebarSet = on => { if (E.w) E.w.postMessage({ cmd: 'fb', on }); framebarSet0(on); };
   E.cmd = cmd; E.sfx = (s, q) => sfxPlay(s, q); E.extTok = new Map(); E.xfDone = new Set();
+  // ---- set mode (M5 site, SITE.md section 2; only with ?set= / ?setws=): the worker plays the set (engine_tail.js
+  // setOpen); the page shows the set's own timeline (each match's build and frames, match marks), seeks across matches,
+  // the previous / next match. ?setws=: the watch relay's records as they come, fed on (the live path)
+  let setLast = null, setKey = '';
+  function setUiMake() {
+    const sec = document.getElementById('transportsec');
+    const box = document.createElement('div');
+    box.id = 'setbox';
+    box.style.cssText = 'width:100%;display:flex;flex-direction:column;gap:4px;padding:4px 0';
+    box.innerHTML = '<div id="setbar" title="the set: each match\'s select / VS / load (dim) and its frames" style="position:relative;height:22px;background:rgba(127,127,127,.25);border-radius:4px;overflow:hidden;cursor:pointer"><div id="sethead" style="position:absolute;top:0;bottom:0;width:2px;background:currentColor;left:0"></div></div>'
+      + '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><button id="setprev" class="txt" title="the previous match (or this one\'s start)">&#9664; match</button><button id="setpause" class="txt">pause</button><button id="setnext" class="txt" title="the next match">match &#9654;</button><span id="setinfo" style="font-variant-numeric:tabular-nums"></span></div>';
+    sec.prepend(box);
+    const tl = sec.querySelector('.timeline'); if (tl) tl.style.display = 'none';
+    const bar = box.querySelector('#setbar');
+    bar.onclick = ev => { if (!setLast || !setLast.total) return; const r = bar.getBoundingClientRect(); cmd('setCtl', { op: 'seek', T: Math.floor(setLast.total * (ev.clientX - r.left) / r.width) }); };
+    box.querySelector('#setprev').onclick = () => cmd('setCtl', { op: 'prev' });
+    box.querySelector('#setnext').onclick = () => cmd('setCtl', { op: 'next' });
+    box.querySelector('#setpause').onclick = () => cmd('setCtl', { op: 'pause', on: !(setLast && setLast.paused) });
+  }
+  function setUiPut(st) {
+    setLast = st;
+    const bar = document.getElementById('setbar');
+    if (!bar || !st.total) return;
+    const key = st.total + ':' + st.segs.length;
+    if (key !== setKey) {
+      setKey = key;
+      bar.querySelectorAll('.setseg').forEach(e => e.remove());
+      for (const g of st.segs) {
+        const b = document.createElement('div'); b.className = 'setseg'; b.style.cssText = `position:absolute;top:0;bottom:0;left:${100 * g.buildFrom / st.total}%;width:${100 * (g.from - g.buildFrom) / st.total}%;background:rgba(127,127,127,.35)`;
+        const m = document.createElement('div'); m.className = 'setseg'; m.style.cssText = `position:absolute;top:0;bottom:0;left:${100 * g.from / st.total}%;width:${100 * (g.to - g.from) / st.total}%;background:${g.playable ? 'rgba(179,38,46,.7)' : 'rgba(127,127,127,.6)'}`;
+        m.title = `match ${g.match}${g.playable ? '' : ': not playable on the web (' + g.seats + ' seats / modes)'}`;
+        const k = document.createElement('div'); k.className = 'setseg setmark'; k.style.cssText = `position:absolute;top:0;bottom:0;width:2px;left:${100 * g.from / st.total}%;background:#2a5db0`;
+        bar.append(b, m, k);
+      }
+    }
+    document.getElementById('sethead').style.left = `${100 * st.at / st.total}%`;
+    document.getElementById('setpause').textContent = st.paused ? 'play' : 'pause';
+    const g = st.segs[st.cur], p = st.pos;
+    document.getElementById('setinfo').textContent = !g ? (st.err || 'waiting for the first match') :
+      `match ${g.match} (${st.cur + 1} of ${st.segs.length}${g.seats > 2 ? `, ${g.seats} seats` : ''}${g.css4 ? ', four-panel select' : ''}${st.live && !(st.flags & 1) ? ', live' : ''}): ${p[3] < 0 ? `select / VS / load, frame ${p[2]}` : `frame ${p[3]} of ${g.to - g.from}`}; CHECKs ${p[4]} met, ${p[5]} differ${st.ended ? '; the set is over' : ''}`;
+  }
+  setStart = async function setStartW() {
+    await engStart();
+    document.body.classList.add('setmode');
+    setUiMake();
+    window.__mbaaSet = { st: () => setLast, ctl: (op, x = {}) => cmd('setCtl', { op, ...x }) };
+    if (Q.get('set')) {
+      const u = Q.get('set'), b = new Uint8Array(await (await fetch(u)).arrayBuffer());
+      status(`set: ${u.split('/').pop()}`);
+      return cmd('setOpen', { bytes: b, name: u.split('/').pop() });
+    }
+    // (the relay sends the records after the file's 16-byte header: the page puts the header in front, setfile.js liveSet)
+    const ws = new WebSocket(Q.get('setws'));
+    ws.binaryType = 'arraybuffer';
+    let phase = 0;
+    const pend = [];
+    const join = parts => { const n = parts.reduce((a, x) => a + x.length, 0), o = new Uint8Array(n); let at = 0; for (const x of parts) { o.set(x, at); at += x.length; } return o; };
+    ws.onmessage = ev => { const b = new Uint8Array(ev.data); if (phase < 2) pend.push(b); else E.w.postMessage({ cmd: 'setFeed', bytes: b }, [b.buffer]); };
+    ws.onclose = ev => status(`set: the relay closed (${ev.code})`);
+    await new Promise((res, rej) => { ws.onopen = res; ws.onerror = () => rej(new Error('set: no relay')); });
+    await new Promise(r => setTimeout(r, 300));
+    phase = 1;
+    const hdr = new Uint8Array([0x4D, 0x42, 0x53, 0x46, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    const r = await cmd('setOpen', { bytes: join([hdr, ...pend.splice(0)]), live: true, name: 'live' });
+    phase = 2;
+    if (pend.length) { const b = join(pend.splice(0)); E.w.postMessage({ cmd: 'setFeed', bytes: b }, [b.buffer]); }
+    return r;
+  };
   // the radio pick's stage: the engine swaps it (radioStageSync there); the page sends its pick when it changes, and the
   // fades it asks for (the engine clears them once done)
   let radioSent = '';

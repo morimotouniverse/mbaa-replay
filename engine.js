@@ -760,11 +760,11 @@ async function hashRun(s) {
   h.done = true;
   hashDone(s.name, h);
 }
-// viewer.js:1218
+// viewer.js:1222
 const ui = { paused: false, speed: 1, boxes: false, inputs: false, skipIntro: false, hud: true, music: true, hitstun: true };
-// viewer.js:1225
+// viewer.js:1229
 const HS_STYLE = Q.get('hitstunStyle');  // (the bar's look while it is designed: 0 ETM, 1 ETM+, 2 UNI, 3 UNI + bounce diamonds)
-// viewer.js:1226
+// viewer.js:1230
 const hitstunApply = s => {  // (an engine without it: nothing)
   if (s.M._viewer_hitstun_style && HS_STYLE != null) call(s, 'viewer_hitstun_style', +HS_STYLE);
   if (s.M._viewer_hitstun_bar) call(s, 'viewer_hitstun_bar', ui.hitstun ? 1 : 0);
@@ -1068,7 +1068,7 @@ async function seekTo(s, T) {
   overlayDirty = true;
   if (!s.endShown) status(ui.paused ? 'paused' : 'playing');
 }
-// viewer.js:1262
+// viewer.js:1266
 const SCENE_VS = 8, SCENE_WIN = 5;  // the VS screen and the win screen (g_CurrentSceneId 0x54EEE8)
 async function skipIntro(s) {
   const t = s.tl, M = s.M;
@@ -1094,29 +1094,29 @@ async function skipIntro(s) {
 }
 const LIVE_BEHIND = 240;  // frames kept buffered (4 s)
 const LIVE_WIN = 8;  // polls (~8 s) the catch-up decisions look back over (a round end's burst and pause: ~5 s)
-// viewer.js:1281
+// viewer.js:1285
 let liveSrc = null;  // {id, info, since}
-// viewer.js:1291
+// viewer.js:1295
 const wClock = { w: null, n: 0, cb: new Map() };
-// viewer.js:1292
+// viewer.js:1296
 const wClear = t => { if (t < 0) wClock.cb.delete(-t); else clearTimeout(t); };
-// viewer.js:1305
+// viewer.js:1309
 const liveNet = { fails: 0, troubleAt: -1e9, notice: '',
   delay: () => liveNet.fails ? Math.min(1000 * 2 ** (liveNet.fails - 1), 5000) : 1000,
   recent: () => performance.now() - liveNet.troubleAt < 60000 };
-// viewer.js:1349
+// viewer.js:1353
 const annDefault = { files: null, p: null, src: '', voice: null };
-// viewer.js:1470
+// viewer.js:1474
 let liveWant = null, liveCss = null;
-// viewer.js:1480
+// viewer.js:1484
 let liveResume = null;
-// viewer.js:1499
-const liveOurs = (m, L) => !!m && !!L && m.id === L.id && (!m.match || !(L.info && L.info.match) || m.match === L.info.match);
 // viewer.js:1503
+const liveOurs = (m, L) => !!m && !!L && m.id === L.id && (!m.match || !(L.info && L.info.match) || m.match === L.info.match);
+// viewer.js:1507
 const LIVE_IDLE = 300, liveIdle = m => m.age > LIVE_IDLE, liveGone = m => m.silent > 8 || liveIdle(m);
-// viewer.js:1508
+// viewer.js:1512
 let sw = null;
-// viewer.js:1558
+// viewer.js:1562
 let liveListLast = null;  // {at, l}: the newest list read (an entry from it is fresh for LIVE_FRESH ms)
 // ---- the server snapshot join (artifacts/xz_check/perf_plan/snapjoin): the bridge's native sim server (tools/server_sim/sim_server.cpp)
 // makes a snapshot of a live game when a join asks (web/host/snapshot.cpp: the delta against the game's start of PC's
@@ -1382,13 +1382,13 @@ function cuDone(s, f0, t0, drawn) {
   if (s.cssBgGo) s.cssBgGo();
   console.log(`live: caught up ${r.frames} frames in ${Math.round(ms)} ms (${Math.round(r.fps)} frames/s, ${drawn} drawn)`);
 }
-// viewer.js:2620
+// viewer.js:2624
 let stagePanel = null, stageKey = '', radio = null, oldRadio = null, radioGame = 'aacc';
-// viewer.js:2771
+// viewer.js:2775
 let xfStagePending = false;  // (a pick's stage swap to crossfade: radioStageSync)
-// viewer.js:2772
+// viewer.js:2776
 let xfYieldPending = false;  // (a pick's or a clear's swap with a live extension's page-drawn stage, to fade: radioStageSync)
-// viewer.js:2821
+// viewer.js:2825
 let radioStageFollow = true;
 // The stage: the pick's stage file into MEMFS (sharing the fetched buffer; a stage file MBAACC also ships is bg/bgNN.dat,
 // whose MEMFS copy may be the 1-byte probe placeholder) and sent to the game, which swaps stages between frames. Sent
@@ -1407,7 +1407,7 @@ function radioPut(s, p) {
   return true;
 }
 let radioOwnFetch = null;
-// viewer.js:2924
+// viewer.js:2928
 function radioStageFiles(id) {
   const p = man.plan;
   if (!p || !p.stage) return [];
@@ -1436,9 +1436,9 @@ function radioFilesIn(s, id) {
   for (const p of files) radioPut(s, p);
   return true;
 }
-// viewer.js:2933
+// viewer.js:2937
 const stageFollows = () => radioStageFollow || !!(radio && radio.chip);
-// viewer.js:2934
+// viewer.js:2938
 const radioPickHasStage = () => !!(radio && stageFollows() && !HASH && (radio.dat || (radio.stages && radio.stages.length)));
 function radioStageSync(s) {
   const M = s && s.M;
@@ -1489,7 +1489,7 @@ function radioStageSync(s) {
   if (st) st.lights.forEach(([pos, power], i) => M._viewer_radio_stage_light(i, pos, power));
   M.ccall('viewer_radio_stage_want', null, ['string', 'number', 'number'], [st ? st.dat : '', want, st ? st.lights.length : 0]);
 }
-// viewer.js:3357
+// viewer.js:3361
 function liveKeep(L, b) {
   const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
   for (let o = 0; o + 244 <= b.length;) {
@@ -1505,7 +1505,7 @@ function liveFeed(s, b) {
   call(s, 'viewer_spectate_feed', p, b.length);
   s.M._free(p);
 }
-// viewer.js:3372
+// viewer.js:3376
 function liveCssFiles(man) {
   const out = new Set();
   for (const p of Object.keys(man.files))
@@ -1513,7 +1513,7 @@ function liveCssFiles(man) {
         /^story\/battle\/[^/]+_table\.txt$/.test(p)) out.add(p);
   return withSiblings(man, out);
 }
-// viewer.js:3384
+// viewer.js:3388
 const CSS_SCENE = 20, CSS_OBJ = 0x773158, CSS_SLOT = 0x74D8E8, BATTLE_SLOT = 0x74D838, STAGE_ID = 0x74FD98;
 function liveCssWatch(s) {
   const H = s.M.HEAP32, g = a => H[a >> 2];
@@ -1602,15 +1602,15 @@ const bootSetup = rep => {  // boot.rep's header (cc_live.mjs bootRep): the stag
   const dv = new DataView(rep.buffer, rep.byteOffset, rep.byteLength), i = o => dv.getInt32(o, true);
   return { stage: i(0x28), chara: [i(0x40), i(0x50)], moon: [i(0x44), i(0x54)], color: [i(0x48), i(0x58)] };
 };
-// viewer.js:3390
+// viewer.js:3394
 const stageOk = id => id === 0 || !man || !man.files || !!man.files[`bg/bg${String(id).padStart(2, '0')}.dat`];
-// viewer.js:3391
+// viewer.js:3395
 function stageStandIn(id) {
   const ok = Object.keys(man.files).map(f => /^bg\/bg(\d\d)\.dat$/.exec(f)).filter(Boolean).map(m => +m[1])
     .filter(n => n > 0 && n !== 57 && n !== 58).sort((a, b) => a - b);  // (not the two giant stages: wider)
   return ok.length ? ok[id % ok.length] : 1;
 }
-// viewer.js:3396
+// viewer.js:3400
 function repStageFix(rep) {  // a .rep / boot tape's header stage (0x28), in place
   const dv = new DataView(rep.buffer, rep.byteOffset, rep.byteLength), id = dv.getInt32(0x28, true);
   if (stageOk(id)) return;
@@ -1719,12 +1719,12 @@ async function liveLateCheck(s, game) {
   console.log(`live: game ${game}'s setup came after our load: ${same ? 'the same' : 'different: switching'}`);
   if (!same) liveSwitch(s, p);
 }
-// viewer.js:3420
+// viewer.js:3424
 const STREAK = [0x76FC14, 0x770EB4];  // g_P1ConsecutiveWinStreak, g_P2ConsecutiveWinStreak (the player records', +0x4A0)
 const asciiName = n => /^[\x20-\x7e]*$/.test(n);
-// viewer.js:3422
+// viewer.js:3426
 const TUNE = Q.get('tune') === '1';
-// viewer.js:3423
+// viewer.js:3427
 const bannerTune = { nameGap: -1, nameSize: 16, nameDy: 0, winsGap: -1, winsSize: 11, winsDy: -11, maxPx: 216, scrollSpeed: 40,
   lapGap: 24, streak: -1, pageFont: 13, testP1: '', testP2: '' };
 function liveBanner(s) {
@@ -1860,11 +1860,11 @@ function liveRefeed(s) {  // restore(): after the keyframe is back
   for (const x of parts) all.set(x, o), o += x.length;
   liveFeed(s, all);
 }
-// viewer.js:3493
-const KEEP_MS = +(Q.get('keepms') || 300000);
-// viewer.js:3494
-let liveKept = null, liveResumeK = null, liveClickAt = null;
 // viewer.js:3497
+const KEEP_MS = +(Q.get('keepms') || 300000);
+// viewer.js:3498
+let liveKept = null, liveResumeK = null, liveClickAt = null;
+// viewer.js:3501
 const texKey = (a, i) => a[i] + ':' + a[i + 1] + ':' + a[i + 2];
 // the store entries a kept keyframe names: counted in M.mbaaTexHold, and in the timeline's reference map (store eviction
 // skips them; timelineInit seeds a new session's map from the hold)
@@ -1895,7 +1895,7 @@ function liveKeptDrop(why) {
   console.log(`live: the kept match is dropped (${why})`);
   if (session && session.tl && session.M === K.M) storeGc(session.tl);
 }
-// viewer.js:3499
+// viewer.js:3503
 function liveKeptStat(K) {
   const S = K.M.mbaaTexStore, seen = new Set(), cur = session && session.want;
   let tex = 0, texOnly = 0, files = 0, recs = 0;
@@ -1964,7 +1964,7 @@ async function liveKeptPoll(K) {
   } catch (e) {}
   if (liveKept === K) K.timer = wTimeout(() => liveKeptPoll(K), 1000);
 }
-// viewer.js:3519
+// viewer.js:3523
 function liveBackTake(K, prev, click) {
   liveKept = null; wClear(K.timer);  // (its texture hold stays until the restore takes it over: liveResumeApply)
   const B = window.__mbaaSwitchBack = { click, start: performance.now(), awayS: (Date.now() - K.at) / 1000, kept: liveKeptStat(K) };
@@ -2017,7 +2017,7 @@ function liveResumeApply(s) {
                 `${Math.round(B.caught - (B.click ?? B.start))} ms from the click`);
   }, 0);
 }
-// viewer.js:3539
+// viewer.js:3543
 function liveStateNow() {
   const s = session;
   if (!s || !s.liveSrc || !s.M) return null;
@@ -2026,7 +2026,7 @@ function liveStateNow() {
            wt: s.M.HEAP32[0x55D1D4 >> 2],  // (g_WorldTimer: the game's own frame; a session's frame numbers are its own)
            kfs: s.tl ? s.tl.kfs.length : 0, tlMB: s.tl ? Math.round(s.tl.bytes / 1e5) / 10 : 0, heapMB: Math.round(s.M.HEAPU8.length / 1e5) / 10 };
 }
-// viewer.js:3547
+// viewer.js:3551
 async function stateRowsTake(k, n) {
   const s = session;
   if (!s) return null;
@@ -2036,7 +2036,7 @@ async function stateRowsTake(k, n) {
   call(s, 'viewer_suppress', 1); call(s, 'viewer_step', n); call(s, 'viewer_suppress', 0); call(s, 'viewer_represent');
   return { from: f0, wt, csv: s.M.ccall('viewer_hash_take', 'string', [], []) };
 }
-// viewer.js:3559
+// viewer.js:3563
 function ctxRowsTake(n, mb) {
   const s = session, M = s && s.M;
   if (!M || !M._viewer_ctx_new) return { err: 'no session' };
@@ -2068,7 +2068,7 @@ function ctxRowsTake(n, mb) {
   r.mainFrame = M._viewer_frame(); r.mainFrame0 = f0;
   return r;
 }
-// viewer.js:3596
+// viewer.js:3600
 async function ctxTilesTake(items, turn = 0) {
   const s = session, M = s && s.M;
   if (!M || !M._viewer_ctx_new) return { err: 'no session' };
@@ -2145,9 +2145,9 @@ async function ctxTilesTake(items, turn = 0) {
     M.FS.writeFile('/game/replay.rep', s.rep);   // (the session's own again)
   }
 }
-// viewer.js:3676
+// viewer.js:3680
 let gridIds = [];
-// viewer.js:3679
+// viewer.js:3683
 async function ctxRepGet(M, u) {
   const rep = u instanceof Uint8Array ? u : new Uint8Array(await (await fetch(u)).arrayBuffer()), want = wantFor(rep);
   if (want) {
@@ -2161,7 +2161,7 @@ async function ctxRepGet(M, u) {
   repStageFix(rep);
   return rep;
 }
-// viewer.js:3692
+// viewer.js:3696
 async function gridStart(urls, cols) {
   const s = session, M = s && s.M;
   if (!M || !M._viewer_grid_set) return { err: 'no session' };
@@ -2190,7 +2190,7 @@ async function gridStart(urls, cols) {
   gridApply(M);
   return { made, ms: performance.now() - t0 };
 }
-// viewer.js:3720
+// viewer.js:3724
 function gridStop() {
   const M = session && session.M;
   if (!M || !M._viewer_grid_set) return;
@@ -2198,11 +2198,11 @@ function gridStop() {
   for (const id of gridIds) M._viewer_ctx_delete(id);
   gridIds = [];
 }
-// viewer.js:3731
+// viewer.js:3735
 const CTX_ARENA_MB = 256;
-// viewer.js:3732
+// viewer.js:3736
 let gridCols = 0, gridTileIds = [];  // (gridTileIds: the page's, the live ids of tiles 1.. (null: a replay tile))
-// viewer.js:3733
+// viewer.js:3737
 function gridApply(M) {
   const ids = [0, ...gridIds, ...(typeof tileIds === 'function' ? tileIds() : [])].slice(0, 16);
   if (ids.length < 2) { M._viewer_grid_set(0, 0, 1); return; }
@@ -2709,11 +2709,11 @@ function liveBegin(s) {  // play(): after viewer_play
   };
   poll();
 }
-// viewer.js:3824
+// viewer.js:3828
 const nextCard = { s: null, id: null, at: 0, timer: 0, raf: 0, stay: null, why: null };
-// viewer.js:3825
+// viewer.js:3829
 const liveName = m => m.matchup || (m.names || []).map(n => (n || '').trim()).join(' vs ');
-// viewer.js:4128
+// viewer.js:4132
 const curFrame = () => session ? (session.tl && session.tl.want !== null ? session.tl.want : session.M._viewer_frame()) : 0;
 function stepBy(n, pause = true) {
   if (!session || !session.tl) return Promise.resolve();
@@ -2726,26 +2726,26 @@ function stepBy(n, pause = true) {
   }
   return requestSeek(curFrame() + n);
 }
-// viewer.js:4203
+// viewer.js:4207
 const FB_CAP = 1024, FB_PER = 20, FB_N = 2 * FB_PER + 7, FB_CELLS = 75, FB_MEM = 400, FB_INTERVAL = 20;
-// viewer.js:4206
+// viewer.js:4210
 const FBC = { INACT: 1, JUMP: 2, HITSTUN: 3, BLOCK: 4, ACTIVE: 5, FREE: 6, ADV: 7, NEUTRAL: 8, FREEZE: 9, THROWN: 11,
               HITSTOP: 12, SHIELD: 13, THROW: 14 };
-// viewer.js:4210
+// viewer.js:4214
 const fb = { on: false, s: null, raw: null, tag: null, last: -1, procF: -1, rebuild: false, dirty: false, m: null, cv: null, place: true };
-// viewer.js:4211
+// viewer.js:4215
 function fbMachine() {
   const P = () => ({ main: new Uint8Array(FB_MEM), sub: new Uint8Array(FB_MEM), air: new Uint8Array(FB_MEM), proj: new Uint8Array(FB_MEM),
                      lastBusy: 0, lastActive: 0, lastProj: 0, firstActive: 0, firstCounter: 0, gotFirst: false, total: 0 });
   return { p: [P(), P()], counter: 0, interval: 0, intervalMax: FB_CELLS, isReset: false, doReset: false, doAdv: false,
            shared: 0, lastFc: 0, lastTrue: -1, clock: 0, inEx: false, freeAt: [-1, -1], adv: 0, advCell: -1, any: false };
 }
-// viewer.js:4217
+// viewer.js:4221
 function fbResetBars(m) {
   m.isReset = true; m.counter = 0; m.advCell = -1; m.interval = 0; m.doReset = false; m.intervalMax = FB_CELLS;
   for (const P of m.p) { P.main.fill(0); P.sub.fill(0); P.air.fill(0); P.proj.fill(0); }
 }
-// viewer.js:4222
+// viewer.js:4226
 function fbStep(m, R, o) {
   const g = o + 2 * FB_PER, X = [o, o + FB_PER];
   if (R[g + 3] !== 1) return;  // (not in a battle)
@@ -2790,7 +2790,7 @@ function fbStep(m, R, o) {
   }
   m.lastFc = fc; m.lastTrue = trueF;
 }
-// viewer.js:4267
+// viewer.js:4271
 function fbCell(m, P, R, x, g) {
   const first = () => { if (!P.gotFirst) { P.firstActive = P.firstCounter; P.gotFirst = true; } };
   let c;
@@ -2814,7 +2814,7 @@ function fbCell(m, P, R, x, g) {
   const k = m.counter % FB_MEM;
   P.main[k] = c; P.sub[k] = R[x + 12]; P.air[k] = R[x + 9] === 1 ? (R[x + 11] ? 2 : 1) : 0; P.proj[k] = R[x + 14] ? 1 : 0;
 }
-// viewer.js:4290
+// viewer.js:4294
 function fbClear(s) {
   fb.s = s; fb.last = -1; fb.procF = -1; fb.rebuild = false; fb.m = fbMachine(); fb.dirty = true;
   if (!fb.raw) { fb.raw = new Int32Array(FB_CAP * FB_N); fb.tag = new Int32Array(FB_CAP); }
@@ -2828,7 +2828,7 @@ function fbSample(s, f) {
   const p = M._viewer_framebar_sample() >> 2;
   fbPut(s, f, M.HEAP32.subarray(p, p + FB_N));
 }
-// viewer.js:4296
+// viewer.js:4300
 function fbPut(s, f, R) {
   if (fb.s !== s) fbClear(s);
   const i = f % FB_CAP;
@@ -2846,11 +2846,11 @@ function fbSeekBack(T) {
   for (let f = Math.max(0, T - FB_BACK); f < T; f++) if (fb.tag[f % FB_CAP] !== f) return FB_BACK;
   return 0;
 }
-// viewer.js:4395
+// viewer.js:4399
 let overlayDirty = true, lastDrawnFrame = -1;
-// viewer.js:4488
+// viewer.js:4492
 let seekDragging = false, marksKey = '';
-// viewer.js:4895
+// viewer.js:4899
 function perfProfiler(host) {
   const WAIT = Q.get('perfwait') || 'battle', GPU_MODE = /^(fence|off)$/.test(Q.get('perfgpu') || '') ? Q.get('perfgpu') : 'sync';
   const GPU_N = Math.max(5, +(Q.get('perfgpuN') || 30));
@@ -3123,7 +3123,7 @@ function perfProfiler(host) {
   if (WAIT !== 'manual') host.panel(WAIT === '0' ? 'perf: waiting for the game' : 'perf: waiting for a battle', P);
   return P;
 }
-// viewer.js:5226
+// viewer.js:5230
 function wantFor(rep) {
   if (!man.plan) return null;
   let want = planFiles(man, repKeys(rep));
@@ -3131,18 +3131,18 @@ function wantFor(rep) {
   if (Q.get('planDrop')) { const re = new RegExp(Q.get('planDrop')); want = new Set([...want].filter(f => !re.test(f))); }
   return want;
 }
-// viewer.js:5237
+// viewer.js:5241
 const MOVIE = 'dat/dat_m_vs.vsmv';
-// viewer.js:5242
+// viewer.js:5246
 let movieBytes = null, movieH264 = null, movieLoading = null, movieHook = null;
-// viewer.js:5278
+// viewer.js:5282
 function movieConfig(b) {
   if (!b.length) return { codec: 'avc1.640020', codedWidth: 640, codedHeight: 480 };
   const dv = new DataView(b.buffer, b.byteOffset, b.byteLength), u = i => dv.getUint32(i, true), dl = u(24), cl = u(28);
   return { codec: new TextDecoder().decode(b.subarray(32, 32 + cl)), codedWidth: u(8), codedHeight: u(12),
            description: b.slice(32 + cl, 32 + cl + dl), optimizeForLatency: true };
 }
-// viewer.js:5288
+// viewer.js:5292
 function movieVideo(b) {
   const dv = new DataView(b.buffer, b.byteOffset, b.byteLength), u = i => dv.getUint32(i, true);
   const cfg = movieConfig(b), n = u(16), key = u(20), tab = 32 + u(28) + u(24), off = i => u(tab + 4 * i);
@@ -3180,7 +3180,7 @@ function movieVideo(b) {
     },
   };
 }
-// viewer.js:5354
+// viewer.js:5358
 let xf = null, xfRuns = 0;
 // (live) the select screen's files in the background; until they are in MEMFS the game is held on reaching the result
 // screen (scene 5) or the retry menu, where the next select may follow (a match lasts minutes: in practice never held)
@@ -3197,11 +3197,11 @@ function liveCssBg(s, paths) {
     .catch(e => { console.warn('live: select screen files:', e); if (session === s) { s.cssBgP = null; s.cssBgHeld = false; liveHoldApply(s); } });
   if (s.livePic) s.cssBgGo(); else setTimeout(s.cssBgGo, 20000);
 }
-// viewer.js:5573
+// viewer.js:5577
 let loopOn = false;
-// viewer.js:5670
+// viewer.js:5674
 let clipPanel = false, clipPanelKey = '', clipDrag = null;
-// viewer.js:5861
+// viewer.js:5865
 function liveTapes(s) {
   const L = s.liveSrc;
   if (!L || !s.M) return;
@@ -3228,17 +3228,17 @@ function liveTapes(s) {
   const can = liveClipCan();
   if (can !== L.clipCan) { L.clipCan = can; clipPanelKey = ''; marksKey = ''; }
 }
-// viewer.js:6144
+// viewer.js:6148
 let clipLt = null;  // {name, bytes} or null
-// viewer.js:7439
+// viewer.js:7444
 let labCfg = null, labOn = null;
-// viewer.js:7440
+// viewer.js:7445
 function labApply(c) {
   labCfg = c || null;
   self.__mbaaLabSet = c && c.set ? c.set : null;
   labAttach();
 }
-// viewer.js:7445
+// viewer.js:7450
 function labAttach() {
   const m = session && session.M;
   if (labOn && labOn !== m) { try { delete labOn.__labSync; labOn.__labVoid = 0; labOn.mbaaRadioDefer = labOn.__labDefer; delete labOn.__labDefer; } catch (e) {} labOn = null; }
@@ -3250,7 +3250,7 @@ function labAttach() {
     m.__labVoid = labCfg.void ? 1 : 0; labOn = m;
   } else if (labOn === m) { delete m.__labSync; m.__labVoid = 0; m.mbaaRadioDefer = m.__labDefer; delete m.__labDefer; labOn = null; }
 }
-// viewer.js:7458
+// viewer.js:7463
 function labInfo() {
   const m = session && session.M, objs = [];
   if (m && m.HEAPU8 && !m.__remote) {
@@ -3814,7 +3814,7 @@ for (const kind of ['music', 'announcer', 'stage']) engExtApi[kind] = (o, tok) =
 // ---- the comment overlay's tiles (chat.js glov on the page): what the renderer asks for synchronously, drawn here as
 // the page's glovEmoji / glovRun / glovRunW do, from the lists the page sends (ovLists) and the fonts it gave the
 // renderer (worker FontFaces of the same bytes) ----
-const engOv = { emo: [null], run: [null], sans: '', serif: '', cv: null, runW: new Map(), fonts: 0 };
+const engOv = { emo: [null], run: [null], sans: '', serif: '', cv: null, runW: new Map(), fonts: 0, off: Infinity };
 const engOvCtx = (w, h) => {
   if (!engOv.cv) engOv.cv = new OffscreenCanvas(1, 1);
   if (engOv.cv.width < w || engOv.cv.height < h) { engOv.cv.width = Math.max(engOv.cv.width, w); engOv.cv.height = Math.max(engOv.cv.height, h); }
@@ -3868,7 +3868,24 @@ const engOvHooks = {
     return 1;
   },
 };
-function engOvInstall(M) { if (M && M.mbaaOvEmoji !== engOvHooks.mbaaOvEmoji) Object.assign(M, engOvHooks); if (M && engOv.origin) M.__pageOrigin = engOv.origin; }
+// The comments' wall clock is the PAGE's performance.now() (chat.js stamps each live comment with it). This thread's
+// performance.now() is not that clock by any rule we can rely on: in Chrome a dedicated worker's now() runs from the
+// page's zero while its timeOrigin is the worker's own start, in other browsers and in the frame mode it runs from this
+// thread's start. So the difference is MEASURED: every overlay message carries the page's now() as it left (d.now), and
+// engOv.off is the smallest (this thread's now() at arrival - d.now) seen: the two clocks tick alike, a message only
+// ever arrives late, so the smallest is the offset. overlay_gl.cpp ov_wall reads the page's clock as
+// (timeOrigin + now() - Module.__pageOrigin), so __pageOrigin = this thread's timeOrigin + engOv.off.
+// (Was: __pageOrigin = the page's timeOrigin, which put the clock ahead by the time the worker started after the page
+// (0.3-0.6 s on a normal load): every live comment came in already that far along its way, ~220 px inside the picture
+// at 1080p, instead of entering from its right edge; user 2026-11-23.)
+function engOvClock(now) {
+  if (typeof now !== 'number') return;
+  const s = performance.now() - now;
+  if (!(s < engOv.off)) return;
+  engOv.off = s;
+  if (session && session.M) session.M.__pageOrigin = performance.timeOrigin + s;
+}
+function engOvInstall(M) { if (M && M.mbaaOvEmoji !== engOvHooks.mbaaOvEmoji) Object.assign(M, engOvHooks); if (M && engOv.off !== Infinity) M.__pageOrigin = performance.timeOrigin + engOv.off; }
 // (memory the page staged: its pretend pointers to this module's)
 const engMem = new Map();
 async function engFont(name, bytes, desc) {
@@ -3896,7 +3913,7 @@ const engOnMsg = e => {
     try { await engCmd(e); } catch (err) { engPost({ ev: 'error', cmd: e.data.cmd, msg: String(err && err.stack || err) }); } finally { engCur = ''; }
   });
 };
-const engCmd = async e => {
+let engCmd = async e => {  // (let: set mode wraps it, below)
   const d = e.data;
   try {
     if (d.cmd === 'init') {
@@ -4060,8 +4077,11 @@ const engCmd = async e => {
       const f = engExtOff.get(d.seq); engExtOff.delete(d.seq);
       if (f) await f();
       engPost({ ev: 'ret', id: d.id });
+    } else if (d.cmd === 'ovClock') {  // (the page's clock, every 2 s)
+      engOvClock(d.now);
     } else if (d.cmd === 'fn') {  // (a module function the page called: its setters, fire and forget)
       const M = session && session.M;
+      engOvClock(d.now);
       if (M) engOvInstall(M);
       if (d.f === '_viewer_ov_font_face' && engMem.has(d.a[1])) engFont(`MbaaOv${d.a[0]}`, engMem.get(d.a[1]).b.slice().buffer);
       if (d.f === '_viewer_represent') engRepresent = 4;
@@ -4074,7 +4094,7 @@ const engCmd = async e => {
       const M = session.M, p = M._viewer_ov_buf(d.cps.length); M.kdMark(p, 4 * d.cps.length); M.HEAP32.set(new Int32Array(d.cps.buffer, d.cps.byteOffset, d.cps.length), p >> 2);
     } else if (d.cmd === 'ovLists') {
       if (d.reset) { engOv.emo = [null]; engOv.run = [null]; engOv.runW.clear(); engOv.sans = d.sans; engOv.serif = d.serif; }
-      if (d.origin) engOv.origin = d.origin;   // (the page's time origin: the comments' wall clock is the page's, overlay_gl.cpp ov_wall)
+      engOvClock(d.now);
       if (d.flags && d.flags.src && !engOv.fonts++) engFont('MbaaFlags', d.flags.src, d.flags.range ? { unicodeRange: d.flags.range } : {});
       for (const x of d.emo || []) {
         if (x.pix) x.pix = x.pix.map(b => {  // (frame mode: pixels, see viewer.js __ovLists)
@@ -4364,3 +4384,216 @@ async function sbCmd(d) {
   }
   return { err: `unknown sandbox op ${op}` };
 }
+
+// ---- set mode (M5 site, harness-design/own_runtime/online/SITE.md section 2): a replay set file (MBSF) played by the
+// set player's exports (web/host/setplay/browser/set_browser.cpp). Only the page's ?set= (a file) / ?setws= (a watch
+// relay's stream) test flags start it (viewer.js setStart); no live page links either, and nothing else reads SETM.
+// The session's start state is keyframe SET_KF; each match is built from it (the select / VS / load the native peers'
+// build script ran) and played on the file's pad words. The set's timeline: per match its build, then its frames.
+const SET_KF = -1000;   // (the boot's keyframe is -1; a match's are >= 0: none are taken in set mode)
+let SETM = null;
+ENG_NOW.add('setFeed');
+function setInfo(M, i) { const p = M._viewer_set_info(i) >> 2; return p ? Array.from(M.HEAP32.subarray(p, p + 22)) : null; }
+function setPos(M) { const p = M._viewer_set_pos() >> 2; return Array.from(M.HEAP32.subarray(p, p + 10)); }
+function setBytesIn(M, f, b) {   // (the module's copy: malloc, not ccall's stack, which a big file would overflow)
+  const p = M._malloc(Math.max(1, b.length));
+  try { M.HEAPU8.set(b, p); return M[f](p, b.length); } finally { M._free(p); }
+}
+function setTimeline(S) {
+  const M = S.s.M, n = M._viewer_set_count(), segs = [];
+  let at = 0;
+  for (let i = 0; i < n; i++) {
+    const v = setInfo(M, i);
+    const g = { index: v[0], match: v[1], seats: v[2], frames: v[3], build: v[4], ended: !!v[5], broken: !!v[6], checks: v[7],
+                playable: !!v[8], p1: [v[9], v[10]], p2: [v[11], v[12]], stage: v[13], training: v[14], buildFrom: at, from: at + v[4],
+                p3: [v[16], v[17]], p4: [v[18], v[19]], css4: !!v[20], modes: !!v[21] };
+    g.to = g.from + g.frames; at = g.to; segs.push(g);
+  }
+  S.segs = segs; S.total = at; S.flags = M._viewer_set_flags();
+}
+// the matches' files (the asset plan of each match's characters and stage, and the select's: the build runs the select;
+// a 2-4 seat match's slots 2 / 3 too, and a four-panel match's scene 200 draws with the stock select's art, also
+// liveCssFiles'). A slot with no character (-1) has no files; a moon -1 (any) plans all three
+async function setFiles(S) {
+  const want = new Set();
+  const sides = sl => !sl || sl[0] < 0 ? [] : sl[1] >= 0 ? [sl] : [0, 1, 2].map(m => [sl[0], m]);
+  for (const g of S.segs) if (g.playable && !S.filesFor.has(g.index)) {
+    S.filesFor.add(g.index);
+    for (const p of planFiles(man, { stage: g.stage, p1: null, p2: null })) want.add(p);
+    for (const sl of [g.p1, g.p2, g.p3, g.p4]) for (const x of sides(sl)) for (const p of planFiles(man, { stage: null, p1: x, p2: null })) want.add(p);
+  }
+  if (!S.cssIn) { S.cssIn = true; for (const p of liveCssFiles(man)) want.add(p); }
+  if (!want.size) return;
+  await fetchAll(man, want, 'set: the matches\' files', true);
+  setPut(S, want);
+}
+function setPut(S, paths) {
+  const s = S.s, M = s.M;
+  for (const p of paths) { const d = cache.get(p); if (d) { fsPut(M.FS, '/game/' + p, d); s.want.add(p); } }
+  M._viewer_resolve_reset();
+}
+// the session's start state back (every match but the first played from the start)
+function setRestore(S) {
+  const s = S.s, M = s.M;
+  call(s, 'viewer_restore_begin');
+  for (const st of M.FS.streams) if (st && st.fd > 2) { try { M.FS.close(st); } catch (e) {} }
+  if (!M._viewer_kf_restore(SET_KF)) throw new Error('set: the session start keyframe was not restored');
+  call(s, 'viewer_restore_end', ++s.gen);
+}
+// match i from its start (its build); the state is the session start's unless `fresh`
+function setBegin(S, i, fresh = false) {
+  const M = S.s.M;
+  if (!fresh) setRestore(S);
+  S.cur = i; S.status = M._viewer_set_begin(i) ? 0 : -1;
+  S.done = false;
+}
+const setAt = S => { const g = S.segs[S.cur]; if (!g) return 0; const p = setPos(S.s.M); return p[3] >= 0 ? g.from + p[3] : g.buildFrom + p[2]; };
+// n frames, the last drawn (a tick owing several draws only the last, as main_browser.cpp tick_body)
+function setStep(S, n, draw = true) {
+  const s = S.s, M = s.M;
+  let st = S.status;
+  if (n <= 0 || st < 0) return st;
+  if (n > 1 || !draw) { call(s, 'viewer_suppress', 1); st = M._viewer_set_step(draw ? n - 1 : n); call(s, 'viewer_suppress', 0); }
+  if (draw && st >= 0 && st < 2) st = M._viewer_set_step(1);
+  S.status = st;
+  return st;
+}
+// the set position T (0 .. total-1): its match built from the session start (unless T is ahead in the match playing),
+// the frames before it simulated unseen, T drawn
+async function setSeek(S, T) {
+  T = Math.max(0, Math.min(S.total - 1, Math.round(T)));
+  let g = S.segs.find(x => T < x.to);
+  if (!g) return;
+  if (!g.playable) { const n = S.segs.find(x => x.index > g.index && x.playable); if (!n) { status(`set: match ${g.match} is not playable on the web`); return; } g = n; T = n.buildFrom; }
+  S.busy = true;
+  try {
+    const now = setAt(S);
+    if (!(S.cur === g.index && T >= now && S.status >= 0)) setBegin(S, g.index);
+    let at = setAt(S);
+    while (at < T && S.status >= 0 && S.status < 2) {
+      const k = Math.min(T - at, 600);
+      setStep(S, k, at + k >= T);
+      at = setAt(S);
+      if (T - at > 600) await new Promise(r => setTimeout(r, 0));
+      if (SETM !== S) return;
+    }
+    if (at >= T) call(S.s, 'viewer_represent');
+  } finally { S.busy = false; }
+  setPost(S, true);
+}
+function setPost(S, now = false) {
+  const t = performance.now();
+  if (!now && t - S.postAt < 100) return;
+  S.postAt = t;
+  const p = setPos(S.s.M);
+  engPost({ ev: 'setSt', set: { total: S.total, at: setAt(S), cur: S.cur, status: S.status, paused: S.paused, live: S.live, flags: S.flags,
+    pos: p, segs: S.segs.map(g => ({ index: g.index, match: g.match, buildFrom: g.buildFrom, from: g.from, to: g.to, playable: g.playable, ended: g.ended, seats: g.seats, p1: g.p1, p2: g.p2, p3: g.p3, p4: g.p4, css4: g.css4, modes: g.modes, stage: g.stage, checks: g.checks })),
+    ended: S.ended, err: S.err || '', missed: S.missed || 0 } });
+}
+function setTick() {
+  const S = SETM;
+  if (!S) return;
+  requestAnimationFrame(setTick);
+  const now = performance.now();
+  S.acc += S.last ? Math.min(50, now - S.last) : 0;
+  S.last = now;
+  if (S.acc > 50) S.acc = 50;
+  let due = 0;
+  while (S.acc >= 1000 / 60 - 2) { S.acc -= 1000 / 60; due++; }
+  if (S.busy || S.paused || S.ended || !due) { setPost(S); return; }
+  const st = setStep(S, due);
+  if (misses.size) { setMissed(S); return; }
+  if (st === 2 || st < 0) {   // (the match is over: the next playable one, from the session start)
+    const n = S.segs.find(x => x.index > S.cur && x.playable);
+    if (n) { if (st < 0) status(`set: match ${S.segs[S.cur].match}: the build gave up`); setBegin(S, n.index); }
+    else if (!S.live || S.flags & 1) { S.ended = true; status('set: finished'); }
+  }
+  setPost(S);
+}
+// a file the plan missed: fetched, then the match built again to where it was
+async function setMissed(S) {
+  S.busy = true;
+  const want = withSiblings(man, new Set(misses)), at = setAt(S);
+  misses.clear();
+  S.missed = (S.missed || 0) + want.size;   // (the checks read it: 0 when each match's plan named every file it read)
+  console.warn(`set: the plan missed ${want.size} files:`, [...want]);
+  await fetchAll(man, want, 'set: missed files', true);
+  setPut(S, want);
+  S.busy = false;
+  S.cur = -1;   // (a rebuild: the miss changed what the game read)
+  await setSeek(S, at);
+}
+async function setOpen(d) {
+  const s = await newSession(new Uint8Array(0), d.name || 'set', null);
+  const M = s.M;
+  try { call(s, 'viewer_rate', 1); } catch (e) {}
+  // (the node runner's default, which the native peers' rows match: stage animations off, as the oracle's settings)
+  call(s, 'viewer_stage_anim', Q.get('stageAnim') === '1' ? 1 : 0);
+  if (!call(s, 'viewer_boot')) return { err: 'boot failed' };
+  if (!s.reused) M._viewer_seal_boot();
+  const S = SETM = { s, cur: -1, status: -1, acc: 0, last: 0, postAt: 0, paused: false, busy: true, ended: false, live: !!d.live,
+                     filesFor: new Set(), cssIn: false, segs: [], total: 0, flags: 0, started: false };
+  const n = setBytesIn(M, '_viewer_set_open', d.bytes);
+  if (n < 0 || (n === 0 && !S.live)) { S.err = M.UTF8ToString(M._viewer_set_error()) || 'no match in the file'; S.busy = false; setPost(S, true); return { err: S.err }; }
+  setTimeline(S);
+  status(`set: ${S.segs.length} matches`);
+  loading(false);
+  requestAnimationFrame(setTick);
+  if (n > 0) await setStart(S);
+  else S.busy = false;   // (the live path: the first match is still to come, setFeed starts it)
+  return { n: S.segs.length, total: S.total };
+}
+async function setStart(S) {
+  const s = S.s, M = s.M;
+  S.busy = true;
+  try {
+    await setFiles(S);
+    if (!M._viewer_set_session()) throw new Error('set: no session start');
+    if (M._viewer_files_open()) console.warn('set: files open at the session start');
+    if (M._viewer_kf_take(SET_KF) < 0) throw new Error('set: the session start keyframe was not taken');
+    S.started = true;
+    const g = S.segs.find(x => x.playable);
+    if (g) setBegin(S, g.index, g.index === S.segs[0].index);
+    if (g && g.index !== S.segs[0].index) status(`set: match ${S.segs[0].match} is not playable on the web (${S.segs[0].seats} seats)`);
+  } finally { S.busy = false; }
+  setPost(S, true);
+}
+async function setFeed(d) {
+  const S = SETM;
+  if (!S) return;
+  const n = setBytesIn(S.s.M, '_viewer_set_feed', d.bytes);
+  if (n < 0) { S.err = S.s.M.UTF8ToString(S.s.M._viewer_set_error()); return; }
+  setTimeline(S);
+  if (!S.started && n > 0 && !S.busy) await setStart(S);
+  else if (S.started) setFiles(S).catch(e => console.warn('set files:', e));
+}
+const engCmd0 = engCmd;
+engCmd = async e => {   // (the set commands; every other one as before)
+  const d = e.data;
+  if (!/^set/.test(d.cmd)) return engCmd0(e);
+  try {
+    if (d.cmd === 'setOpen') { const r = await setOpen(d); engPost({ ev: 'ret', id: d.id, ...r }); }
+    else if (d.cmd === 'setFeed') { await setFeed(d); }
+    else if (d.cmd === 'setCtl') {
+      const S = SETM;
+      if (!S) { engPost({ ev: 'ret', id: d.id, err: 'no set' }); return; }
+      if (d.op === 'pause') S.paused = !!d.on;
+      else if (d.op === 'seek') await setSeek(S, d.T);
+      else if (d.op === 'go') { const g = S.segs.find(x => x.index === d.i); if (g) await setSeek(S, g.from); }
+      else if (d.op === 'finish') {   // (tests: match i played to its last frame unseen, every frame's checksum kept)
+        const g = S.segs.find(x => x.index === d.i);
+        if (g) { await setSeek(S, g.from); while (SETM === S && S.status >= 0 && S.status < 2) { setStep(S, 600, false); await new Promise(r => setTimeout(r, 0)); } }
+      }
+      else if (d.op === 'next' || d.op === 'prev') {
+        const at = setAt(S), cur = S.segs[S.cur];
+        const g = d.op === 'next' ? S.segs.find(x => x.index > S.cur && x.playable)
+                                  : (cur && at > cur.from + 60 ? cur : [...S.segs].reverse().find(x => x.index < S.cur && x.playable));
+        if (g) { S.ended = false; await setSeek(S, g.from); }
+      }
+      // (tests: each frame's row checksum of match i as the module computed it, and the player's counters)
+      const r = d.op === 'sums' ? { sums: Array.from(new Uint32Array(S.s.M.HEAPU8.buffer, S.s.M._viewer_set_sums(d.i), S.s.M._viewer_set_sums_n(d.i))), pos: setPos(S.s.M) } : {};
+      setPost(S, true);
+      engPost({ ev: 'ret', id: d.id, at: setAt(S), cur: S.cur, status: S.status, ...r });
+    }
+  } catch (err) { engPost({ ev: 'error', cmd: d.cmd, msg: String(err && err.stack || err) }); if (d.id) engPost({ ev: 'ret', id: d.id, err: String(err && err.message || err) }); }
+};
