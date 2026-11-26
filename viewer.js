@@ -1203,6 +1203,11 @@ let play;  // (the engine worker's: set by the worker block below)
 // WebSocket URL .../v1/watch/<key>>, a test flag no live page links; the engine worker block sets it. Without either
 // flag nothing of it runs
 let setStart = null;
+// ?own=<watch key>: a live match played in the game's own client (nu_mbaa), through the site's watch relay
+// (tools/own_runtime/site/spec_relay.py behind the feed: <feed>/live/own/list, WebSocket <feed>/live/own/w/<key>). The
+// live list shows those matches as rows of its own (ownRows); a row is a link to this page with ?own=, a page load.
+const OWN_KEY = /^[0-9a-f]{16}$/.test(Q.get('own') || '') ? Q.get('own') : '';
+const OWN_VIEW = !!OWN_KEY && Q.get('setdiag') !== '1';   // (the viewer's page of such a match; ?setdiag=1: the test page's bar and numbers)
 // the hash run's results on the page (the engine worker posts them here): window.__mbaaHash (browser_hash.py reads it)
 // and the state / audio CSVs as download links
 function hashDone(name, h) {
@@ -3250,6 +3255,18 @@ let liveListDeferred = false;
 document.addEventListener('visibilitychange', () => { if (!document.hidden && liveListDeferred) { liveListDeferred = false; liveListShow(); } });
 let liveListDrawing = false;
 // given: a list just read (liveList's redraw): drawn without a fetch or a next refresh of its own
+// The own client's live matches (spec_relay.py's /live/own/list), read beside the feed's list and at most every 5 s;
+// no answer or an old feed: none. Only those the relay marks `web` are kept: matches this site's game module can play
+// (spec_relay.py --web). A plain fetch: the relay being away is not the feed's trouble (liveFetch would show its notice)
+let ownList = [], ownAt = 0;
+function ownRefresh() {
+  if (!LIVE_FEED || (ownAt && performance.now() - ownAt < 5000)) return;
+  ownAt = performance.now();
+  fetch(`${LIVE}/live/own/list`, { cache: 'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(5000) : undefined })
+    .then(r => (r.ok ? r.json() : []))
+    .then(l => { ownList = (Array.isArray(l) ? l : []).filter(m => m && m.web && /^[0-9a-f]{16}$/.test(m.watch || '')).slice(0, 20); })
+    .catch(() => {});
+}
 async function liveListShow(given = null) {
   if (liveListDrawing && given) return;
   liveListDrawing = true;
@@ -3267,7 +3284,10 @@ async function liveListDraw(given) {
   else try { l = await liveList(); } catch (e) { if (ol.children.length) { wTimeout(liveListShow, 5000); return; } }
   try { await playersArt(); } catch (e) {}
   cardPreload(l);
-  sec.hidden = !l.length;
+  // (the own client's live matches: the relay's list as last read, ownRefresh; the list never waits for the relay)
+  ownRefresh();
+  const own = ownList;
+  sec.hidden = !l.length && !own.length;
   // a name the watched match didn't have at the join (the list learns it later: the host's GameSetup, a probe) fills in
   // the session's, so the banner and the card show it (was: "Viper" missing for the whole session, user 2026-11-01)
   for (const L of new Set([liveSrc, session && session.liveSrc].filter(Boolean))) {
@@ -3339,6 +3359,24 @@ async function liveListDraw(given) {
     li.append(a);
     return li;
   });
+  // the own client's matches: rows after the others; a row is a plain link (the set player's page, ?own=<watch key>)
+  for (const m of own) {
+    const key = JSON.stringify(['own', m.watch, m.names, m.chara, !!plArt]);
+    let li = old.get(key);
+    if (!li) {
+      li = document.createElement('li'); li.dataset.key = key; li.classList.add('own');
+      const a = document.createElement('a');
+      a.href = `${location.pathname}?own=${m.watch}` + (LIVE_URL ? `&liveUrl=${encodeURIComponent(Q.get('liveUrl'))}` : '');
+      a.title = `${(m.names || []).join(' vs ')}: live in the new client`;
+      const mm = { names: m.names || [], chara: m.chara || [] };
+      a.append(liveSide(mm, 0), el('span', 'lvs', 'vs'), liveSide(mm, 1), el('span', 'lview'));
+      li.append(a);
+    }
+    li.__m = null;
+    li.classList.toggle('cur', m.watch === OWN_KEY);
+    badge(li.querySelector('.lview'), m.viewers);
+    rows.push(li);
+  }
   // (in place: a kept row is never taken out of the list, which would restart its names' scrolling from the start;
   // only rows out of order move)
   rows.forEach((li, i) => { if (ol.children[i] !== li) ol.insertBefore(li, ol.children[i] || null); });
@@ -7192,7 +7230,7 @@ async function main() {
       return startItem(Math.min(pl.items.length, Math.max(1, +(Q.get('i') || 1))) - 1);
     } catch (e) { status(`could not load the playlist: ${e.message}`); return; }
   }
-  if ((Q.get('set') || Q.get('setws')) && setStart) return setStart();
+  if ((Q.get('set') || Q.get('setws') || OWN_KEY) && setStart) return setStart();
   if (autoload) {
     window.__mbaaRepUrl = autoload;
     const file = new File([await (await fetch(autoload)).arrayBuffer()], autoload);
@@ -7994,7 +8032,7 @@ window.__mbaaLab = { set: c => labApply(c), info: () => labInfo() };
   const framebarSet0 = framebarSet;
   framebarSet = on => { if (E.w) E.w.postMessage({ cmd: 'fb', on }); framebarSet0(on); };
   E.cmd = cmd; E.sfx = (s, q) => sfxPlay(s, q); E.extTok = new Map(); E.xfDone = new Set();
-  // ---- set mode (M5 site, SITE.md section 2; only with ?set= / ?setws=): the worker plays the set (engine_tail.js
+  // ---- set mode (M5 site, SITE.md section 2; only with ?set= / ?setws= / ?own=): the worker plays the set (engine_tail.js
   // setOpen); the page shows the set's own timeline (each match's build and frames, match marks), seeks across matches,
   // the previous / next match. ?setws=: the watch relay's records as they come, fed on (the live path)
   let setLast = null, setKey = '';
@@ -8012,6 +8050,9 @@ window.__mbaaLab = { set: c => labApply(c), info: () => labInfo() };
     box.querySelector('#setprev').onclick = () => cmd('setCtl', { op: 'prev' });
     box.querySelector('#setnext').onclick = () => cmd('setCtl', { op: 'next' });
     box.querySelector('#setpause').onclick = () => cmd('setCtl', { op: 'pause', on: !(setLast && setLast.paused) });
+    // (a live match of the game's own client: it follows the players; the set's bar, its match buttons and the
+    //  checks' numbers are the test pages' (?set= / ?setws=, or ?setdiag=1 here))
+    if (OWN_VIEW) for (const id of ['setbar', 'setprev', 'setpause', 'setnext']) box.querySelector('#' + id).style.display = 'none';
   }
   function setUiPut(st) {
     setLast = st;
@@ -8032,8 +8073,13 @@ window.__mbaaLab = { set: c => labApply(c), info: () => labInfo() };
     document.getElementById('sethead').style.left = `${100 * st.at / st.total}%`;
     document.getElementById('setpause').textContent = st.paused ? 'play' : 'pause';
     const g = st.segs[st.cur], p = st.pos;
+    if (OWN_VIEW) {
+      document.getElementById('setinfo').textContent = st.err ? st.err : !g ? 'waiting for the match to start' : st.ended || (st.flags & 1) ? 'the set is over'
+        : p[3] < 0 ? `match ${g.match}: loading` : g.ended && p[3] >= g.to - g.from ? `match ${g.match} is over: waiting for the next one` : `live: match ${g.match}`;
+      return;
+    }
     document.getElementById('setinfo').textContent = !g ? (st.err || 'waiting for the first match') :
-      `match ${g.match} (${st.cur + 1} of ${st.segs.length}${g.seats > 2 ? `, ${g.seats} seats` : ''}${g.css4 ? ', four-panel select' : ''}${st.live && !(st.flags & 1) ? ', live' : ''}): ${p[3] < 0 ? `select / VS / load, frame ${p[2]}` : `frame ${p[3]} of ${g.to - g.from}`}; CHECKs ${p[4]} met, ${p[5]} differ${st.ended ? '; the set is over' : ''}`;
+      `match ${g.match} (${st.cur + 1} of ${st.segs.length}${g.seats > 2 ? `, ${g.seats} seats` : ''}${g.css4 ? ', four-panel select' : ''}${st.live && !(st.flags & 1) ? ', live' : ''}): ${p[3] < 0 ? `select / VS / load, frame ${p[2]}` : `frame ${p[3]} of ${g.to - g.from}`}; CHECKs ${p[4]} met, ${p[5]} differ${st.ended ? '; the set is over' : ''}${st.live && st.lv && !(st.flags & 1) ? `; ${st.lv.ahead} frames waiting (buffer ${st.lv.min})${st.lv.lat >= 0 ? `, ${st.lv.lat} ms behind the relay` : ''}` : ''}`;
   }
   setStart = async function setStartW() {
     await engStart();
@@ -8046,14 +8092,27 @@ window.__mbaaLab = { set: c => labApply(c), info: () => labInfo() };
       return cmd('setOpen', { bytes: b, name: u.split('/').pop() });
     }
     // (the relay sends the records after the file's 16-byte header: the page puts the header in front, setfile.js liveSet)
-    const ws = new WebSocket(Q.get('setws'));
+    const ws = new WebSocket(OWN_KEY ? `${LIVE.replace(/^http/, 'ws')}/live/own/w/${OWN_KEY}` : Q.get('setws'));
     ws.binaryType = 'arraybuffer';
-    let phase = 0;
+    let phase = 0, off = null, best = 1e9;
     const pend = [];
     const join = parts => { const n = parts.reduce((a, x) => a + x.length, 0), o = new Uint8Array(n); let at = 0; for (const x of parts) { o.set(x, at); at += x.length; } return o; };
-    ws.onmessage = ev => { const b = new Uint8Array(ev.data); if (phase < 2) pend.push(b); else E.w.postMessage({ cmd: 'setFeed', bytes: b }, [b.buffer]); };
-    ws.onclose = ev => status(`set: the relay closed (${ev.code})`);
+    // (text: the relay's clock. A pong sets this machine's clock against it, the answer with the shortest round trip
+    // kept; a stamp is when the relay sent a match's frames, handed to the player in this machine's clock)
+    const text = t => {
+      let j; try { j = JSON.parse(t); } catch (e) { return; }
+      if (j.pong != null) { const t1 = Date.now(), rt = t1 - +j.pong; if (rt >= 0 && rt <= best + 5) { best = Math.min(best, rt); off = j.t - (+j.pong + t1) / 2; } }
+      else if (j.at != null && off != null && phase === 2) E.w.postMessage({ cmd: 'setStamp', m: j.m, f: j.f, at: j.at - off });
+    };
+    ws.onmessage = ev => {
+      if (typeof ev.data === 'string') return text(ev.data);
+      const b = new Uint8Array(ev.data); if (phase < 2) pend.push(b); else E.w.postMessage({ cmd: 'setFeed', bytes: b }, [b.buffer]);
+    };
+    let pingT = 0;
+    ws.onclose = ev => { clearInterval(pingT); status(ev.code === 1000 ? 'the match is over' : ev.code === 1011 ? 'this match is not live (any more)' : `the live stream closed (${ev.code})`); };
     await new Promise((res, rej) => { ws.onopen = res; ws.onerror = () => rej(new Error('set: no relay')); });
+    const ping = () => { try { ws.send(`p ${Date.now()}`); } catch (e) {} };
+    ping(); pingT = setInterval(ping, 4000);
     await new Promise(r => setTimeout(r, 300));
     phase = 1;
     const hdr = new Uint8Array([0x4D, 0x42, 0x53, 0x46, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
