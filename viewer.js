@@ -7651,6 +7651,7 @@ window.__mbaaLab = { set: c => labApply(c), info: () => labInfo() };
       case 'liveNet': Object.assign(liveNet, { fails: d.fails, notice: d.notice, troubleAt: d.trouble }); liveNoticeShow(); break;
       case 'liveList': liveListGot(d.l); break;
       case 'tiles': gridTileIds = d.ids; break;
+      case 'liveBehind': if (window.mbaaLiveBehindSet) window.mbaaLiveBehindSet(d.n); break;   // (chat.js: where a live viewer's picture is)
       case 'livePreStart': livePreStart(); break;
       case 'liveExtSet': liveExtSet(d.id, d.v); break;
       case 'nextCard': if (session && session.remote) { nextCardShow(session, d.l, d.why); nextCard.why = null; } break;

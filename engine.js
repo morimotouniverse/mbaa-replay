@@ -1092,8 +1092,14 @@ async function skipIntro(s) {
   overlayDirty = true;
   status(ui.paused ? 'paused' : 'playing');
 }
-const LIVE_BEHIND = 240;  // frames kept buffered (4 s)
-const LIVE_WIN = 8;  // polls (~8 s) the catch-up decisions look back over (a round end's burst and pause: ~5 s)
+// frames kept buffered. 240 (4 s) against a bridge that is polled once a second; LIVE_LOW once the bridge holds each
+// request until it has something new (its X-Live-Ver answer header; cc_live.mjs rec?wait=): the host's own stream comes
+// 30 frames at a time (CCCaster's input blocks, measured 2026-11-25: a block every ~0.5 s), so a picture kept 42 frames
+// behind the newest block never runs dry between two of them. (User 2026-11-25: "5 seconds is too long", as low as
+// possible)
+let LIVE_BEHIND = 240;
+const LIVE_LOW = 42;
+const LIVE_WIN = 8;  // polls (a held request answers about twice a second: ~4 s then) (~8 s) the catch-up decisions look back over (a round end's burst and pause: ~5 s)
 // viewer.js:1285
 let liveSrc = null;  // {id, info, since}
 // viewer.js:1295
@@ -2430,9 +2436,17 @@ function liveBegin(s) {  // play(): after viewer_play
       const f = f0 && !L.moved ? await f0 : null;
       const r = f ? { ok: true, status: 200, headers: { get: () => f.ext }, arrayBuffer: async () => f.bytes }
         : L.moved ? { ok: false, status: 404 } : await liveFetch(`${LIVE}/live/${L.id}/rec?from=${L.info.game}&since=${L.since}&v=${VIEWER}` +
-        (L.info.match ? `&match=${encodeURIComponent(L.info.match)}` : ''),
+        (L.info.match ? `&match=${encodeURIComponent(L.info.match)}` : '') + (L.ver != null ? `&wait=${L.ver}` : ''),
         AbortSignal.timeout ? { signal: AbortSignal.timeout(5000) } : undefined);
       if (r.ok && session === s) liveExtSet(L.id, r.headers.get('X-Live-Ext'));
+      // (a bridge that holds requests: its feed's ver for the next request's wait=, and the short buffer from here on)
+      if (!f && r.ok && session === s) {
+        const v = r.headers.get('X-Live-Ver');
+        if (v != null && v !== '') {
+          L.ver = v;
+          if (!L.push) { L.push = true; LIVE_BEHIND = LIVE_LOW; call(s, 'viewer_spectate_delay', LIVE_BEHIND); s.liveAheadHist = []; engPost({ ev: 'liveBehind', n: LIVE_BEHIND }); }
+        } else L.ver = null;
+      } else if (!f) L.ver = null;
       // (a 404 is the bridge saying the capture or game is not there: its capture closed (the match over) or the host's
       // id is on another match now: no data, so the stream reads as quiet, not an outage. Was: every 404 restarted the
       // quiet clock, so a session whose match had left the bridge never read as dry and sat frozen)
@@ -2705,7 +2719,9 @@ function liveBegin(s) {  // play(): after viewer_play
       status(L.backEnded ? 'the match has ended (watching back: the next match once this one has played out)'
                          : `live: watching back, ${(ahead / 60).toFixed(0)} s behind (LIVE to catch up)`);
     }
-    wTimeout(poll, liveNet.delay());
+    // (a held request is its own wait: the next one goes out at once; after a failure, or against a bridge that does
+    // not hold, the feed's pace as before)
+    wTimeout(poll, L.push && L.ver != null && !liveNet.fails ? 20 : liveNet.delay());
   };
   poll();
 }

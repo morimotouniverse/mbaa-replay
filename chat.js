@@ -4626,7 +4626,11 @@ onmessage = ({ data: m }) => {
   // local frame / 60 s. So pausing holds the comments, a seek or a DVR rewind shows the ones made there, a catch-up runs
   // through them (each comment is placed at its time and drawn wherever the picture's time puts it). A comment that arrives while following live
   // from someone whose picture was behind ours is moved up to our position (shown now, as a live comment; kept there).
-  const LIVE_BEHIND = 240, AT_LAG = 700, CLOCK_EVERY = 15000;
+  // (LIVE_BEHIND: how far behind the stream's newest frame a live viewer's picture is; the engine says when it changes
+  //  (viewer.js mbaaLiveBehind: 240, or the short buffer against a bridge that holds requests))
+  const AT_LAG = 700, CLOCK_EVERY = 15000;
+  let LIVE_BEHIND = 240;
+  window.mbaaLiveBehindSet = n => { if (n > 0) LIVE_BEHIND = n; };
   const tl = { chan: null, entries: [], clock: null, clockAt: -1e9, clockBusy: false, st: null, recs: null, raf: 0, T: -1 };
   const isMatch = name => !!matchChan && key(name) === key(matchChan);
   // the records fed, [[index, frames]] ascending; the picture's local frame; local <-> stream position
