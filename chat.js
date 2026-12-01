@@ -2641,7 +2641,7 @@ onmessage = ({ data: m }) => {
     c = c || chans.get(key(shown));
     if (c && !SERVICES.has(key(n))) { const d = nameOf(n, c); if (d !== n) return disp(d); }
     const tg = /^(.+)-(\d{4})[a-z]?$/.exec(n);
-    return tg ? disp(`${tg[1]}#${tg[2]}`) : n;
+    return tg ? disp(tg[1]) : n;   // (no #digits: user 2026-12-01)
   }
   const atText = (t, c) => String(t).replace(AT_RE, (m, n, i, all) => i > 0 && /[\p{L}\p{N}_]/u.test(all[i - 1]) ? m : '@' + atName(n, c));
   // the names a line can call you by: the IRC nick, and signed in the account's name without its tag ("Name-1234" -> "name")
@@ -4788,7 +4788,9 @@ onmessage = ({ data: m }) => {
     // (the tag's name without a leading role symbol: "@OWNER_JUDA#8388" shows "OWNER_JUDA#8388"; the rank prefix is
     // drawn from the channel modes alone)
     const tn = stripRolePrefix(tagName || ''), t = /^(.{1,64})#(\d{4})$/.exec(tn);
-    return t && t[2] === mm[2] && lookFold(safeName(t[1])) === lookFold(mm[1]) ? tn : `${mm[1]}#${mm[2]}`;
+    // (the name alone, no #digits: the user 2026-12-01, "you're showing the number #1111 symbol etc following usernames,
+    // that's not right"; the digits still decide which tag name an account may show)
+    return t && t[2] === mm[2] && lookFold(safeName(t[1])) === lookFold(mm[1]) ? t[1] : mm[1];
   }
 
   // ---- the account's look on every device (signed in) ----
@@ -5530,7 +5532,7 @@ onmessage = ({ data: m }) => {
   function nameOf(nick, c) {
     for (let i = c.lines.length - 1; i >= 0; i--) if (c.lines[i].irc && key(c.lines[i].irc) === key(nick)) return c.lines[i].nick;
     const tg = /^(.+)-(\d{4})[a-z]?$/.exec(nick);
-    return tg ? `${tg[1]}#${tg[2]}` : nick;
+    return tg ? tg[1] : nick;   // (no #digits: user 2026-12-01)
   }
   // the songs / stages matching a typed name (fuzzy: the slug's start, a word's start, inside it, then its letters in
   // order; nothing typed yet: the list's first ones)
