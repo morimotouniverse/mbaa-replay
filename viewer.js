@@ -3368,7 +3368,7 @@ async function liveListDraw(given) {
       const a = document.createElement('a');
       a.href = `${location.pathname}?own=${m.watch}` + (LIVE_URL ? `&liveUrl=${encodeURIComponent(Q.get('liveUrl'))}` : '');
       a.title = `${(m.names || []).join(' vs ')}: live in the new client`;
-      const mm = { names: m.names || [], chara: m.chara || [] };
+      const mm = { names: m.names || [], chara: m.chara || [], moon: m.moon || [], color: m.color || [] };
       a.append(liveSide(mm, 0), el('span', 'lvs', 'vs'), liveSide(mm, 1), el('span', 'lview'));
       li.append(a);
     }
