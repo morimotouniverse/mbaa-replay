@@ -593,6 +593,10 @@ let actx, master, outGain, musicGain, sfxGain;
 // (a touch's pointerdown is no gesture to the browser: only its pointerup / touchend / click are; a mouse's pointerdown is)
 const GESTURES = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'];
 const activated = () => !!(navigator.userActivation && navigator.userActivation.hasBeenActive);
+// The sound session: the page's session, or in set mode (?set= / ?setws= / ?own=: the engine worker plays a set, the
+// page has no session of its own) the set's sound stand-in (setSnd, made by setStart).
+let setSnd = null;
+const sndCur = () => session || setSnd;
 function ensureAudio(inGesture = false) {
   if (actx) return true;
   if (!inGesture && !activated()) { audioArm(); return false; }
@@ -612,8 +616,8 @@ function ensureAudio(inGesture = false) {
   actx.onstatechange = () => { show(); if (actx.state === 'running' && window.__mbaaBgmResume) window.__mbaaBgmResume(); };
   show();
   // the tracks the match already has decode now (the stream decoder needs no context ahead)
-  if (session && !HASH && !bgmStreamReady) for (const p of session.want) if (/^bgm\/.*\.opus$/.test(p) && cache.has(p)) bgmDecode(p);
-  if (session && window.__mbaaAudioMade) window.__mbaaAudioMade();
+  if (sndCur() && !HASH && !bgmStreamReady) for (const p of sndCur().want) if (/^bgm\/.*\.opus$/.test(p) && cache.has(p)) bgmDecode(p);
+  if (sndCur() && window.__mbaaAudioMade) window.__mbaaAudioMade();
   if (actx.state === 'running' && window.__mbaaBgmResume) window.__mbaaBgmResume();
   return true;
 }
@@ -672,7 +676,7 @@ function dsOff(v) { if (v.on && !v.src) { v.mg.disconnect(); v.on = false; } }
 function audioHooks(Module, s) {
   ensureAudio();
   const running = () => !!actx && actx.state === 'running';
-  const live = () => !HASH && running() && session === s && !s.mute;
+  const live = () => !HASH && running() && sndCur() === s && !s.mute;
   // bundle path (an announcer's line: ann<set>:<id>) -> {p: decode promise, bytes}, least recently played first. Decoded
   // sounds are PCM (48 kHz float: ~0.4 MB a second of a stereo line), and a live session lasts a whole set: every voice line
   // of every character it saw stayed decoded (and every announcer set's lines). Kept to SE_BUDGET bytes; one evicted is
@@ -753,7 +757,7 @@ function audioHooks(Module, s) {
     if (!bgmChain && actx) { bgmChain = dsVoiceChain(musicGain); radioChain = dsVoiceChain(musicGain); dsOn(bgmChain); dsOn(radioChain); radioLevel(-10000); }
     return !!bgmChain;
   };
-  window.__mbaaAudioMade = () => { if (session === s) graph(); };
+  window.__mbaaAudioMade = () => { if (sndCur() === s) graph(); };
   let bgm = null, bgmPath = '';
   // fade = seconds: the track fades out (pause) instead of cutting (seek, track change). Each track has its own fade
   // gain after the stream's volume/pan chain, so a fade never fights the game's own volume changes.
@@ -792,7 +796,7 @@ function audioHooks(Module, s) {
       if (!cache.has(sub.key)) {  // (fetched on first use: then played from where the game's track would be)
         const t0 = actx ? actx.currentTime : 0;
         fetchAll(man, withSiblings(man, [sub.key.replace(/\.opus$/, '.ogg')]), '', true)
-          .then(() => { if (session === s && bgmPath === '' && cache.has(sub.key)) play(path, loop, loopPos, offset + (actx ? actx.currentTime - t0 : 0)); })
+          .then(() => { if (sndCur() === s && bgmPath === '' && cache.has(sub.key)) play(path, loop, loopPos, offset + (actx ? actx.currentTime - t0 : 0)); })
           .catch(() => {});
         halt();
         return;
@@ -822,7 +826,7 @@ function audioHooks(Module, s) {
     const token = {}, t0 = actx.currentTime;
     bgm = token;
     dec.then(buf => {
-      if (bgm !== token || session !== s || s.mute) return;
+      if (bgm !== token || sndCur() !== s || s.mute) return;
       const n = actx.createBufferSource();
       n.buffer = buf; n.loop = !!loop; n.loopStart = Math.min(loopPos, buf.duration); n.loopEnd = buf.duration;
       let off = offset + (actx.currentTime - t0);
@@ -864,7 +868,7 @@ function audioHooks(Module, s) {
   };
   s.bgmHalt = fade => { if (!radioOn() || fade) halt(fade); };  // (a seek keeps the radio; a pause fades it too)
   s.radioChanged = () => { halt(); if (!s.mute) s.bgmSync(Module._viewer_frame()); };
-  window.__mbaaBgmResume = () => { if (session === s && !s.mute) s.bgmSync(Module._viewer_frame()); };
+  window.__mbaaBgmResume = () => { if (sndCur() === s && !s.mute) s.bgmSync(Module._viewer_frame()); };
   window.addEventListener('mbaa-session-end', () => { s.stopSes(); halt(); }, { once: true });
 }
 
@@ -3361,7 +3365,7 @@ async function liveListDraw(given) {
   });
   // the own client's matches: rows after the others; a row is a plain link (the set player's page, ?own=<watch key>)
   for (const m of own) {
-    const key = JSON.stringify(['own', m.watch, m.names, m.chara, !!plArt]);
+    const key = JSON.stringify(['own', m.watch, m.names, m.chara, m.moon, !!plArt]);
     let li = old.get(key);
     if (!li) {
       li = document.createElement('li'); li.dataset.key = key; li.classList.add('own');
@@ -7624,7 +7628,8 @@ window.__mbaaLab = { set: c => labApply(c), info: () => labInfo() };
     switch (d.ev) {
       case 'ready': engClockSync().then(E.readyGo); break;
       case 'clkPong': { const f = E.clk.get(d.i); if (f) { E.clk.delete(d.i); f(d.w); } break; }
-      case 'sfx': if (session && session.remote) sfxPlay(session, d.q); break;
+      // (set mode: the set's sound stand-in; was dropped there, a set / a live match of the game's own client was silent)
+      case 'sfx': { const s = session && session.remote ? session : !session ? setSnd : null; if (s) sfxPlay(s, d.q); break; }
       case 'fb': if (session && session.remote && fb.on) for (let j = 0; j < d.f.length; j++) fbPut(session, d.f[j], d.raw.subarray(j * FB_N, (j + 1) * FB_N)); break;
       case 'status': status(d.t); break;
       case 'loading': loading(d.on); break;
@@ -8056,6 +8061,8 @@ window.__mbaaLab = { set: c => labApply(c), info: () => labInfo() };
   }
   function setUiPut(st) {
     setLast = st;
+    // (the set's sound frame now, engine_tail.js s.sndFrame: where the music starts when the sound comes on by a click)
+    if (setSnd && st.pos) setSnd.SM.cur[0] = st.pos[2] + Math.max(0, st.pos[3]);
     const bar = document.getElementById('setbar');
     if (!bar || !st.total) return;
     const key = st.total + ':' + st.segs.length;
@@ -8085,6 +8092,9 @@ window.__mbaaLab = { set: c => labApply(c), info: () => labInfo() };
     await engStart();
     document.body.classList.add('setmode');
     setUiMake();
+    // (the set's sound: the worker's sound calls are played by these hooks, as a replay's are by its page session's)
+    setSnd = { name: 'set', remote: true, want: new Set(), mute: false, tl: null, SM: soundM() };
+    audioHooks(setSnd.SM, setSnd);
     window.__mbaaSet = { st: () => setLast, ctl: (op, x = {}) => cmd('setCtl', { op, ...x }) };
     if (Q.get('set')) {
       const u = Q.get('set'), b = new Uint8Array(await (await fetch(u)).arrayBuffer());

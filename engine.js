@@ -148,9 +148,12 @@ function fetchAll(man_, want, label = '', quiet = false) {
 // and goes with each sync
 function audioHooks(Module, s) {
   const q = s.sfxQueue = [];
-  const at = () => [Module._viewer_frame(), Module.HEAP32[0x74FD98 >> 2], !!s.mute];
+  // (the frame a call is stamped with: the replay's; a set's player does not advance that one, its session counts its
+  // own: s.sndFrame, engine_tail.js setOpen)
+  const fr = () => (s.sndFrame ? s.sndFrame() : Module._viewer_frame());
+  const at = () => [fr(), Module.HEAP32[0x74FD98 >> 2], !!s.mute];
   s.bgmLog = [];
-  const log = ev => { const k = Module._viewer_frame(); if (!s.tl || k >= s.tl.simMax) s.bgmLog.push([k, ...ev]); };
+  const log = ev => { const k = fr(); if (s.sndFrame || !s.tl || k >= s.tl.simMax) s.bgmLog.push([k, ...ev]); };
   Module.mbaaVoicePlay = (ch, path, vol, pan) => q.push([...at(), 'play', ch, path, vol, pan]);
   Module.mbaaVoiceParam = (ch, vol, pan) => { if (ch === -1) log(['param', vol, pan]); q.push([...at(), 'param', ch, vol, pan]); };
   Module.mbaaVoiceStop = ch => { if (ch === -1) log(['stop']); q.push([...at(), 'stop', ch]); };
@@ -411,11 +414,11 @@ function fsPut(FS, path, d) {
 }
 // viewer.js:587
 let actx, master, outGain, musicGain, sfxGain;
-// viewer.js:873
+// viewer.js:877
 const bgmDecoded = new Map(), bgmParsedMap = new Map();
-// viewer.js:874
+// viewer.js:878
 let bgmStreamReady = false;
-// viewer.js:902
+// viewer.js:906
 function bgmDecode(p) {
   if (!bgmDecoded.has(p)) {
     const d = cache.get(p);
@@ -424,13 +427,13 @@ function bgmDecode(p) {
   }
   return bgmDecoded.get(p);
 }
-// viewer.js:926
+// viewer.js:930
 let session = null;
-// viewer.js:927
+// viewer.js:931
 const pl = { items: [], i: -1 };  // playlist: {name, file, url?} (see startItem)
-// viewer.js:928
+// viewer.js:932
 let man = null;
-// viewer.js:929
+// viewer.js:933
 const misses = new Set();  // bundle files the game looked up that the page had not fetched
 // a WebGPU instance's device lost (the GPU process restarted, a driver reset, device.destroy()): as a lost GL context, the
 // session started again on a new instance (its own device) at the same frame. The page path and the engine worker both
@@ -458,11 +461,11 @@ async function glRecover() {
   if (s.liveSrc) return startLive(s.liveSrc.id, s.liveSrc.info.match);
   return play(s.rep, s.name, curFrame(), s.want ? new Set([...s.want, ...want]) : null, null, s.select || null);
 }
-// viewer.js:1111
+// viewer.js:1115
 const frameBus = new Set();
-// viewer.js:1112
+// viewer.js:1116
 let frameBusAt = -1e9;
-// viewer.js:1113
+// viewer.js:1117
 function frameBusRun(now) {
   frameBusAt = now;
   for (const f of frameBus) { try { f(now); } catch (e) { console.warn('frame:', e); } }
@@ -493,7 +496,7 @@ function restoreBoot(s) {
   liveKeptStale(M);  // (a kept live match's textures survive the reset: liveKeepTake)
   M._viewer_tex_store_reset();  // the last match's sealed textures (the boot ones stay)
 }
-// viewer.js:1198
+// viewer.js:1202
 const PREWARM = !HASH && !CAPTURE && Q.get('reuse') !== '0' && !Q.get('files');
 let warmP = null;
 function engineWarm() {
@@ -626,7 +629,7 @@ function fillSession(s, want, had) {
   if (!HASH && !bgmStreamReady) for (const p of s.want) if (/^bgm\/.*\.opus$/.test(p) && cache.has(p)) bgmDecode(p);
   return s;
 }
-// viewer.js:1199
+// viewer.js:1203
 const call = (s, f, ...a) => s.M.ccall(f, 'number', a.map(() => 'number'), a);
 // play from the start; with catchUp = k, step to frame k first (no pacing) and continue from there
 // select: a live session that starts at a character select, {last: each player's last pick {chara, moon, color} or
@@ -760,11 +763,11 @@ async function hashRun(s) {
   h.done = true;
   hashDone(s.name, h);
 }
-// viewer.js:1227
+// viewer.js:1231
 const ui = { paused: false, speed: 1, boxes: false, inputs: false, skipIntro: false, hud: true, music: true, hitstun: true };
-// viewer.js:1234
+// viewer.js:1238
 const HS_STYLE = Q.get('hitstunStyle');  // (the bar's look while it is designed: 0 ETM, 1 ETM+, 2 UNI, 3 UNI + bounce diamonds)
-// viewer.js:1235
+// viewer.js:1239
 const hitstunApply = s => {  // (an engine without it: nothing)
   if (s.M._viewer_hitstun_style && HS_STYLE != null) call(s, 'viewer_hitstun_style', +HS_STYLE);
   if (s.M._viewer_hitstun_bar) call(s, 'viewer_hitstun_bar', ui.hitstun ? 1 : 0);
@@ -1068,7 +1071,7 @@ async function seekTo(s, T) {
   overlayDirty = true;
   if (!s.endShown) status(ui.paused ? 'paused' : 'playing');
 }
-// viewer.js:1271
+// viewer.js:1275
 const SCENE_VS = 8, SCENE_WIN = 5;  // the VS screen and the win screen (g_CurrentSceneId 0x54EEE8)
 async function skipIntro(s) {
   const t = s.tl, M = s.M;
@@ -1100,29 +1103,29 @@ async function skipIntro(s) {
 let LIVE_BEHIND = 240;
 const LIVE_LOW = 42;
 const LIVE_WIN = 8;  // polls (a held request answers about twice a second: ~4 s then) (~8 s) the catch-up decisions look back over (a round end's burst and pause: ~5 s)
-// viewer.js:1290
+// viewer.js:1294
 let liveSrc = null;  // {id, info, since}
-// viewer.js:1300
+// viewer.js:1304
 const wClock = { w: null, n: 0, cb: new Map() };
-// viewer.js:1301
+// viewer.js:1305
 const wClear = t => { if (t < 0) wClock.cb.delete(-t); else clearTimeout(t); };
-// viewer.js:1314
+// viewer.js:1318
 const liveNet = { fails: 0, troubleAt: -1e9, notice: '',
   delay: () => liveNet.fails ? Math.min(1000 * 2 ** (liveNet.fails - 1), 5000) : 1000,
   recent: () => performance.now() - liveNet.troubleAt < 60000 };
-// viewer.js:1358
+// viewer.js:1362
 const annDefault = { files: null, p: null, src: '', voice: null };
-// viewer.js:1479
+// viewer.js:1483
 let liveWant = null, liveCss = null;
-// viewer.js:1489
+// viewer.js:1493
 let liveResume = null;
-// viewer.js:1508
-const liveOurs = (m, L) => !!m && !!L && m.id === L.id && (!m.match || !(L.info && L.info.match) || m.match === L.info.match);
 // viewer.js:1512
+const liveOurs = (m, L) => !!m && !!L && m.id === L.id && (!m.match || !(L.info && L.info.match) || m.match === L.info.match);
+// viewer.js:1516
 const LIVE_IDLE = 300, liveIdle = m => m.age > LIVE_IDLE, liveGone = m => m.silent > 8 || liveIdle(m);
-// viewer.js:1517
+// viewer.js:1521
 let sw = null;
-// viewer.js:1567
+// viewer.js:1571
 let liveListLast = null;  // {at, l}: the newest list read (an entry from it is fresh for LIVE_FRESH ms)
 // ---- the server snapshot join (artifacts/xz_check/perf_plan/snapjoin): the bridge's native sim server (tools/server_sim/sim_server.cpp)
 // makes a snapshot of a live game when a join asks (web/host/snapshot.cpp: the delta against the game's start of PC's
@@ -1388,13 +1391,13 @@ function cuDone(s, f0, t0, drawn) {
   if (s.cssBgGo) s.cssBgGo();
   console.log(`live: caught up ${r.frames} frames in ${Math.round(ms)} ms (${Math.round(r.fps)} frames/s, ${drawn} drawn)`);
 }
-// viewer.js:2629
+// viewer.js:2633
 let stagePanel = null, stageKey = '', radio = null, oldRadio = null, radioGame = 'aacc';
-// viewer.js:2780
+// viewer.js:2784
 let xfStagePending = false;  // (a pick's stage swap to crossfade: radioStageSync)
-// viewer.js:2781
+// viewer.js:2785
 let xfYieldPending = false;  // (a pick's or a clear's swap with a live extension's page-drawn stage, to fade: radioStageSync)
-// viewer.js:2830
+// viewer.js:2834
 let radioStageFollow = true;
 // The stage: the pick's stage file into MEMFS (sharing the fetched buffer; a stage file MBAACC also ships is bg/bgNN.dat,
 // whose MEMFS copy may be the 1-byte probe placeholder) and sent to the game, which swaps stages between frames. Sent
@@ -1413,7 +1416,7 @@ function radioPut(s, p) {
   return true;
 }
 let radioOwnFetch = null;
-// viewer.js:2933
+// viewer.js:2937
 function radioStageFiles(id) {
   const p = man.plan;
   if (!p || !p.stage) return [];
@@ -1442,9 +1445,9 @@ function radioFilesIn(s, id) {
   for (const p of files) radioPut(s, p);
   return true;
 }
-// viewer.js:2942
+// viewer.js:2946
 const stageFollows = () => radioStageFollow || !!(radio && radio.chip);
-// viewer.js:2943
+// viewer.js:2947
 const radioPickHasStage = () => !!(radio && stageFollows() && !HASH && (radio.dat || (radio.stages && radio.stages.length)));
 function radioStageSync(s) {
   const M = s && s.M;
@@ -1495,7 +1498,7 @@ function radioStageSync(s) {
   if (st) st.lights.forEach(([pos, power], i) => M._viewer_radio_stage_light(i, pos, power));
   M.ccall('viewer_radio_stage_want', null, ['string', 'number', 'number'], [st ? st.dat : '', want, st ? st.lights.length : 0]);
 }
-// viewer.js:3399
+// viewer.js:3403
 function liveKeep(L, b) {
   const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
   for (let o = 0; o + 244 <= b.length;) {
@@ -1511,7 +1514,7 @@ function liveFeed(s, b) {
   call(s, 'viewer_spectate_feed', p, b.length);
   s.M._free(p);
 }
-// viewer.js:3414
+// viewer.js:3418
 function liveCssFiles(man) {
   const out = new Set();
   for (const p of Object.keys(man.files))
@@ -1519,7 +1522,7 @@ function liveCssFiles(man) {
         /^story\/battle\/[^/]+_table\.txt$/.test(p)) out.add(p);
   return withSiblings(man, out);
 }
-// viewer.js:3426
+// viewer.js:3430
 const CSS_SCENE = 20, CSS_OBJ = 0x773158, CSS_SLOT = 0x74D8E8, BATTLE_SLOT = 0x74D838, STAGE_ID = 0x74FD98;
 function liveCssWatch(s) {
   const H = s.M.HEAP32, g = a => H[a >> 2];
@@ -1608,15 +1611,15 @@ const bootSetup = rep => {  // boot.rep's header (cc_live.mjs bootRep): the stag
   const dv = new DataView(rep.buffer, rep.byteOffset, rep.byteLength), i = o => dv.getInt32(o, true);
   return { stage: i(0x28), chara: [i(0x40), i(0x50)], moon: [i(0x44), i(0x54)], color: [i(0x48), i(0x58)] };
 };
-// viewer.js:3432
+// viewer.js:3436
 const stageOk = id => id === 0 || !man || !man.files || !!man.files[`bg/bg${String(id).padStart(2, '0')}.dat`];
-// viewer.js:3433
+// viewer.js:3437
 function stageStandIn(id) {
   const ok = Object.keys(man.files).map(f => /^bg\/bg(\d\d)\.dat$/.exec(f)).filter(Boolean).map(m => +m[1])
     .filter(n => n > 0 && n !== 57 && n !== 58).sort((a, b) => a - b);  // (not the two giant stages: wider)
   return ok.length ? ok[id % ok.length] : 1;
 }
-// viewer.js:3438
+// viewer.js:3442
 function repStageFix(rep) {  // a .rep / boot tape's header stage (0x28), in place
   const dv = new DataView(rep.buffer, rep.byteOffset, rep.byteLength), id = dv.getInt32(0x28, true);
   if (stageOk(id)) return;
@@ -1725,12 +1728,12 @@ async function liveLateCheck(s, game) {
   console.log(`live: game ${game}'s setup came after our load: ${same ? 'the same' : 'different: switching'}`);
   if (!same) liveSwitch(s, p);
 }
-// viewer.js:3462
+// viewer.js:3466
 const STREAK = [0x76FC14, 0x770EB4];  // g_P1ConsecutiveWinStreak, g_P2ConsecutiveWinStreak (the player records', +0x4A0)
 const asciiName = n => /^[\x20-\x7e]*$/.test(n);
-// viewer.js:3464
+// viewer.js:3468
 const TUNE = Q.get('tune') === '1';
-// viewer.js:3465
+// viewer.js:3469
 const bannerTune = { nameGap: -1, nameSize: 16, nameDy: 0, winsGap: -1, winsSize: 11, winsDy: -11, maxPx: 216, scrollSpeed: 40,
   lapGap: 24, streak: -1, pageFont: 13, testP1: '', testP2: '' };
 function liveBanner(s) {
@@ -1866,11 +1869,11 @@ function liveRefeed(s) {  // restore(): after the keyframe is back
   for (const x of parts) all.set(x, o), o += x.length;
   liveFeed(s, all);
 }
-// viewer.js:3535
-const KEEP_MS = +(Q.get('keepms') || 300000);
-// viewer.js:3536
-let liveKept = null, liveResumeK = null, liveClickAt = null;
 // viewer.js:3539
+const KEEP_MS = +(Q.get('keepms') || 300000);
+// viewer.js:3540
+let liveKept = null, liveResumeK = null, liveClickAt = null;
+// viewer.js:3543
 const texKey = (a, i) => a[i] + ':' + a[i + 1] + ':' + a[i + 2];
 // the store entries a kept keyframe names: counted in M.mbaaTexHold, and in the timeline's reference map (store eviction
 // skips them; timelineInit seeds a new session's map from the hold)
@@ -1901,7 +1904,7 @@ function liveKeptDrop(why) {
   console.log(`live: the kept match is dropped (${why})`);
   if (session && session.tl && session.M === K.M) storeGc(session.tl);
 }
-// viewer.js:3541
+// viewer.js:3545
 function liveKeptStat(K) {
   const S = K.M.mbaaTexStore, seen = new Set(), cur = session && session.want;
   let tex = 0, texOnly = 0, files = 0, recs = 0;
@@ -1970,7 +1973,7 @@ async function liveKeptPoll(K) {
   } catch (e) {}
   if (liveKept === K) K.timer = wTimeout(() => liveKeptPoll(K), 1000);
 }
-// viewer.js:3561
+// viewer.js:3565
 function liveBackTake(K, prev, click) {
   liveKept = null; wClear(K.timer);  // (its texture hold stays until the restore takes it over: liveResumeApply)
   const B = window.__mbaaSwitchBack = { click, start: performance.now(), awayS: (Date.now() - K.at) / 1000, kept: liveKeptStat(K) };
@@ -2023,7 +2026,7 @@ function liveResumeApply(s) {
                 `${Math.round(B.caught - (B.click ?? B.start))} ms from the click`);
   }, 0);
 }
-// viewer.js:3581
+// viewer.js:3585
 function liveStateNow() {
   const s = session;
   if (!s || !s.liveSrc || !s.M) return null;
@@ -2032,7 +2035,7 @@ function liveStateNow() {
            wt: s.M.HEAP32[0x55D1D4 >> 2],  // (g_WorldTimer: the game's own frame; a session's frame numbers are its own)
            kfs: s.tl ? s.tl.kfs.length : 0, tlMB: s.tl ? Math.round(s.tl.bytes / 1e5) / 10 : 0, heapMB: Math.round(s.M.HEAPU8.length / 1e5) / 10 };
 }
-// viewer.js:3589
+// viewer.js:3593
 async function stateRowsTake(k, n) {
   const s = session;
   if (!s) return null;
@@ -2042,7 +2045,7 @@ async function stateRowsTake(k, n) {
   call(s, 'viewer_suppress', 1); call(s, 'viewer_step', n); call(s, 'viewer_suppress', 0); call(s, 'viewer_represent');
   return { from: f0, wt, csv: s.M.ccall('viewer_hash_take', 'string', [], []) };
 }
-// viewer.js:3601
+// viewer.js:3605
 function ctxRowsTake(n, mb) {
   const s = session, M = s && s.M;
   if (!M || !M._viewer_ctx_new) return { err: 'no session' };
@@ -2074,7 +2077,7 @@ function ctxRowsTake(n, mb) {
   r.mainFrame = M._viewer_frame(); r.mainFrame0 = f0;
   return r;
 }
-// viewer.js:3638
+// viewer.js:3642
 async function ctxTilesTake(items, turn = 0) {
   const s = session, M = s && s.M;
   if (!M || !M._viewer_ctx_new) return { err: 'no session' };
@@ -2151,9 +2154,9 @@ async function ctxTilesTake(items, turn = 0) {
     M.FS.writeFile('/game/replay.rep', s.rep);   // (the session's own again)
   }
 }
-// viewer.js:3718
+// viewer.js:3722
 let gridIds = [];
-// viewer.js:3721
+// viewer.js:3725
 async function ctxRepGet(M, u) {
   const rep = u instanceof Uint8Array ? u : new Uint8Array(await (await fetch(u)).arrayBuffer()), want = wantFor(rep);
   if (want) {
@@ -2167,7 +2170,7 @@ async function ctxRepGet(M, u) {
   repStageFix(rep);
   return rep;
 }
-// viewer.js:3734
+// viewer.js:3738
 async function gridStart(urls, cols) {
   const s = session, M = s && s.M;
   if (!M || !M._viewer_grid_set) return { err: 'no session' };
@@ -2196,7 +2199,7 @@ async function gridStart(urls, cols) {
   gridApply(M);
   return { made, ms: performance.now() - t0 };
 }
-// viewer.js:3762
+// viewer.js:3766
 function gridStop() {
   const M = session && session.M;
   if (!M || !M._viewer_grid_set) return;
@@ -2204,11 +2207,11 @@ function gridStop() {
   for (const id of gridIds) M._viewer_ctx_delete(id);
   gridIds = [];
 }
-// viewer.js:3773
+// viewer.js:3777
 const CTX_ARENA_MB = 256;
-// viewer.js:3774
+// viewer.js:3778
 let gridCols = 0, gridTileIds = [];  // (gridTileIds: the page's, the live ids of tiles 1.. (null: a replay tile))
-// viewer.js:3775
+// viewer.js:3779
 function gridApply(M) {
   const ids = [0, ...gridIds, ...(typeof tileIds === 'function' ? tileIds() : [])].slice(0, 16);
   if (ids.length < 2) { M._viewer_grid_set(0, 0, 1); return; }
@@ -2725,11 +2728,11 @@ function liveBegin(s) {  // play(): after viewer_play
   };
   poll();
 }
-// viewer.js:3866
+// viewer.js:3870
 const nextCard = { s: null, id: null, at: 0, timer: 0, raf: 0, stay: null, why: null };
-// viewer.js:3867
+// viewer.js:3871
 const liveName = m => m.matchup || (m.names || []).map(n => (n || '').trim()).join(' vs ');
-// viewer.js:4170
+// viewer.js:4174
 const curFrame = () => session ? (session.tl && session.tl.want !== null ? session.tl.want : session.M._viewer_frame()) : 0;
 function stepBy(n, pause = true) {
   if (!session || !session.tl) return Promise.resolve();
@@ -2742,26 +2745,26 @@ function stepBy(n, pause = true) {
   }
   return requestSeek(curFrame() + n);
 }
-// viewer.js:4245
+// viewer.js:4249
 const FB_CAP = 1024, FB_PER = 20, FB_N = 2 * FB_PER + 7, FB_CELLS = 75, FB_MEM = 400, FB_INTERVAL = 20;
-// viewer.js:4248
+// viewer.js:4252
 const FBC = { INACT: 1, JUMP: 2, HITSTUN: 3, BLOCK: 4, ACTIVE: 5, FREE: 6, ADV: 7, NEUTRAL: 8, FREEZE: 9, THROWN: 11,
               HITSTOP: 12, SHIELD: 13, THROW: 14 };
-// viewer.js:4252
+// viewer.js:4256
 const fb = { on: false, s: null, raw: null, tag: null, last: -1, procF: -1, rebuild: false, dirty: false, m: null, cv: null, place: true };
-// viewer.js:4253
+// viewer.js:4257
 function fbMachine() {
   const P = () => ({ main: new Uint8Array(FB_MEM), sub: new Uint8Array(FB_MEM), air: new Uint8Array(FB_MEM), proj: new Uint8Array(FB_MEM),
                      lastBusy: 0, lastActive: 0, lastProj: 0, firstActive: 0, firstCounter: 0, gotFirst: false, total: 0 });
   return { p: [P(), P()], counter: 0, interval: 0, intervalMax: FB_CELLS, isReset: false, doReset: false, doAdv: false,
            shared: 0, lastFc: 0, lastTrue: -1, clock: 0, inEx: false, freeAt: [-1, -1], adv: 0, advCell: -1, any: false };
 }
-// viewer.js:4259
+// viewer.js:4263
 function fbResetBars(m) {
   m.isReset = true; m.counter = 0; m.advCell = -1; m.interval = 0; m.doReset = false; m.intervalMax = FB_CELLS;
   for (const P of m.p) { P.main.fill(0); P.sub.fill(0); P.air.fill(0); P.proj.fill(0); }
 }
-// viewer.js:4264
+// viewer.js:4268
 function fbStep(m, R, o) {
   const g = o + 2 * FB_PER, X = [o, o + FB_PER];
   if (R[g + 3] !== 1) return;  // (not in a battle)
@@ -2806,7 +2809,7 @@ function fbStep(m, R, o) {
   }
   m.lastFc = fc; m.lastTrue = trueF;
 }
-// viewer.js:4309
+// viewer.js:4313
 function fbCell(m, P, R, x, g) {
   const first = () => { if (!P.gotFirst) { P.firstActive = P.firstCounter; P.gotFirst = true; } };
   let c;
@@ -2830,7 +2833,7 @@ function fbCell(m, P, R, x, g) {
   const k = m.counter % FB_MEM;
   P.main[k] = c; P.sub[k] = R[x + 12]; P.air[k] = R[x + 9] === 1 ? (R[x + 11] ? 2 : 1) : 0; P.proj[k] = R[x + 14] ? 1 : 0;
 }
-// viewer.js:4332
+// viewer.js:4336
 function fbClear(s) {
   fb.s = s; fb.last = -1; fb.procF = -1; fb.rebuild = false; fb.m = fbMachine(); fb.dirty = true;
   if (!fb.raw) { fb.raw = new Int32Array(FB_CAP * FB_N); fb.tag = new Int32Array(FB_CAP); }
@@ -2844,7 +2847,7 @@ function fbSample(s, f) {
   const p = M._viewer_framebar_sample() >> 2;
   fbPut(s, f, M.HEAP32.subarray(p, p + FB_N));
 }
-// viewer.js:4338
+// viewer.js:4342
 function fbPut(s, f, R) {
   if (fb.s !== s) fbClear(s);
   const i = f % FB_CAP;
@@ -2862,11 +2865,11 @@ function fbSeekBack(T) {
   for (let f = Math.max(0, T - FB_BACK); f < T; f++) if (fb.tag[f % FB_CAP] !== f) return FB_BACK;
   return 0;
 }
-// viewer.js:4437
+// viewer.js:4441
 let overlayDirty = true, lastDrawnFrame = -1;
-// viewer.js:4530
+// viewer.js:4534
 let seekDragging = false, marksKey = '';
-// viewer.js:4937
+// viewer.js:4941
 function perfProfiler(host) {
   const WAIT = Q.get('perfwait') || 'battle', GPU_MODE = /^(fence|off)$/.test(Q.get('perfgpu') || '') ? Q.get('perfgpu') : 'sync';
   const GPU_N = Math.max(5, +(Q.get('perfgpuN') || 30));
@@ -3139,7 +3142,7 @@ function perfProfiler(host) {
   if (WAIT !== 'manual') host.panel(WAIT === '0' ? 'perf: waiting for the game' : 'perf: waiting for a battle', P);
   return P;
 }
-// viewer.js:5268
+// viewer.js:5272
 function wantFor(rep) {
   if (!man.plan) return null;
   let want = planFiles(man, repKeys(rep));
@@ -3147,18 +3150,18 @@ function wantFor(rep) {
   if (Q.get('planDrop')) { const re = new RegExp(Q.get('planDrop')); want = new Set([...want].filter(f => !re.test(f))); }
   return want;
 }
-// viewer.js:5279
+// viewer.js:5283
 const MOVIE = 'dat/dat_m_vs.vsmv';
-// viewer.js:5284
+// viewer.js:5288
 let movieBytes = null, movieH264 = null, movieLoading = null, movieHook = null;
-// viewer.js:5320
+// viewer.js:5324
 function movieConfig(b) {
   if (!b.length) return { codec: 'avc1.640020', codedWidth: 640, codedHeight: 480 };
   const dv = new DataView(b.buffer, b.byteOffset, b.byteLength), u = i => dv.getUint32(i, true), dl = u(24), cl = u(28);
   return { codec: new TextDecoder().decode(b.subarray(32, 32 + cl)), codedWidth: u(8), codedHeight: u(12),
            description: b.slice(32 + cl, 32 + cl + dl), optimizeForLatency: true };
 }
-// viewer.js:5330
+// viewer.js:5334
 function movieVideo(b) {
   const dv = new DataView(b.buffer, b.byteOffset, b.byteLength), u = i => dv.getUint32(i, true);
   const cfg = movieConfig(b), n = u(16), key = u(20), tab = 32 + u(28) + u(24), off = i => u(tab + 4 * i);
@@ -3196,7 +3199,7 @@ function movieVideo(b) {
     },
   };
 }
-// viewer.js:5396
+// viewer.js:5400
 let xf = null, xfRuns = 0;
 // (live) the select screen's files in the background; until they are in MEMFS the game is held on reaching the result
 // screen (scene 5) or the retry menu, where the next select may follow (a match lasts minutes: in practice never held)
@@ -3213,11 +3216,11 @@ function liveCssBg(s, paths) {
     .catch(e => { console.warn('live: select screen files:', e); if (session === s) { s.cssBgP = null; s.cssBgHeld = false; liveHoldApply(s); } });
   if (s.livePic) s.cssBgGo(); else setTimeout(s.cssBgGo, 20000);
 }
-// viewer.js:5615
+// viewer.js:5619
 let loopOn = false;
-// viewer.js:5712
+// viewer.js:5716
 let clipPanel = false, clipPanelKey = '', clipDrag = null;
-// viewer.js:5903
+// viewer.js:5907
 function liveTapes(s) {
   const L = s.liveSrc;
   if (!L || !s.M) return;
@@ -3244,17 +3247,17 @@ function liveTapes(s) {
   const can = liveClipCan();
   if (can !== L.clipCan) { L.clipCan = can; clipPanelKey = ''; marksKey = ''; }
 }
-// viewer.js:6186
+// viewer.js:6190
 let clipLt = null;  // {name, bytes} or null
-// viewer.js:7482
+// viewer.js:7486
 let labCfg = null, labOn = null;
-// viewer.js:7483
+// viewer.js:7487
 function labApply(c) {
   labCfg = c || null;
   self.__mbaaLabSet = c && c.set ? c.set : null;
   labAttach();
 }
-// viewer.js:7488
+// viewer.js:7492
 function labAttach() {
   const m = session && session.M;
   if (labOn && labOn !== m) { try { delete labOn.__labSync; labOn.__labVoid = 0; labOn.mbaaRadioDefer = labOn.__labDefer; delete labOn.__labDefer; } catch (e) {} labOn = null; }
@@ -3266,7 +3269,7 @@ function labAttach() {
     m.__labVoid = labCfg.void ? 1 : 0; labOn = m;
   } else if (labOn === m) { delete m.__labSync; m.__labVoid = 0; m.mbaaRadioDefer = m.__labDefer; delete m.__labDefer; labOn = null; }
 }
-// viewer.js:7501
+// viewer.js:7505
 function labInfo() {
   const m = session && session.M, objs = [];
   if (m && m.HEAPU8 && !m.__remote) {
@@ -4459,9 +4462,23 @@ function setRestore(S) {
   if (!M._viewer_kf_restore(SET_KF)) throw new Error('set: the session start keyframe was not restored');
   call(s, 'viewer_restore_end', ++s.gen);
 }
+// Sound in set mode. The page plays the game's sound calls (engine_head.js audioHooks: each stamped with a frame and
+// whether it is heard). A set's frame is the match's own count (its build's frames, then its frames: s.sndFrame), from
+// 0 at each match's start, where the music log starts over with it. Frames simulated unseen (a seek, a live match's
+// build and catch-up) are unheard too: setQuiet(S, true) cuts what rings, setQuiet(S, false) starts the music the game
+// has asked for at its place.
+function setQuiet(S, on) {
+  const s = S.s;
+  on = !!on;
+  if (!!s.mute === on) return;
+  if (on) { s.mute = true; s.stopSes(); s.bgmHalt(); }
+  else { s.mute = false; s.bgmSync(s.sndFrame()); }
+}
 // match i from its start (its build); the state is the session start's unless `fresh`
 function setBegin(S, i, fresh = false) {
-  const M = S.s.M;
+  const s = S.s, M = s.M;
+  // (the last match's sounds and music end here; the page's copy of the music log is emptied by the sync)
+  s.stopSes(); s.bgmHalt(); s.bgmLog = []; s.bgmSync(0);
   if (!fresh) setRestore(S);
   S.cur = i; S.status = M._viewer_set_begin(i) ? 0 : -1;
   S.done = false;
@@ -4485,6 +4502,7 @@ async function setSeek(S, T) {
   if (!g) return;
   if (!g.playable) { const n = S.segs.find(x => x.index > g.index && x.playable); if (!n) { status(`set: match ${g.match} is not playable on the web`); return; } g = n; T = n.buildFrom; }
   S.busy = true;
+  setQuiet(S, true);
   try {
     const now = setAt(S);
     if (!(S.cur === g.index && T >= now && S.status >= 0)) setBegin(S, g.index);
@@ -4497,7 +4515,7 @@ async function setSeek(S, T) {
       if (SETM !== S) return;
     }
     if (at >= T) call(S.s, 'viewer_represent');
-  } finally { S.busy = false; }
+  } finally { S.busy = false; if (SETM === S) setQuiet(S, S.paused); }
   setPost(S, true);
 }
 function setPost(S, now = false) {
@@ -4551,12 +4569,14 @@ function setLiveTick(S, dt) {
   }
   if (S.status < 0 || S.status === 2) return false;
   const ahead = L.ahead = setLiveAhead(S);
-  if (S.status === 0 || ahead > L.min + SET_LIVE_JUMP) {   // the build, or far behind: unseen
+  if (S.status === 0 || ahead > L.min + SET_LIVE_JUMP) {   // the build, or far behind: unseen (and unheard)
+    setQuiet(S, true);
     const st = S.status === 0 ? setLiveFast(S, 100000, 10) : setLiveFast(S, ahead - L.min, 10);
-    if (st === 1 && setLiveAhead(S) <= L.min + SET_LIVE_JUMP) { if (setLiveAhead(S) > 0) setStep(S, 1); L.win.length = 0; }
+    if (st === 1 && setLiveAhead(S) <= L.min + SET_LIVE_JUMP) { setQuiet(S, false); if (setLiveAhead(S) > 0) setStep(S, 1); L.win.length = 0; }
     S.acc = 0; L.rate = 1;
     return true;
   }
+  setQuiet(S, false);   // (following: heard)
   // the fewest frames waiting over the last 0.7 s against the buffer
   L.win.push([now, ahead]);
   while (L.win.length && now - L.win[0][0] > 700) L.win.shift();
@@ -4628,6 +4648,7 @@ async function setOpen(d) {
   if (!s.reused) M._viewer_seal_boot();
   const S = SETM = { s, cur: -1, status: -1, acc: 0, last: 0, postAt: 0, paused: false, busy: true, ended: false, live: !!d.live,
                      filesFor: new Set(), cssIn: false, segs: [], total: 0, flags: 0, started: false };
+  s.sndFrame = () => { const p = setPos(M); return p[2] + Math.max(0, p[3]); };   // (the match's frames so far, its build's first)
   setLiveNew(S);
   const n = setBytesIn(M, '_viewer_set_open', d.bytes);
   if (n < 0 || (n === 0 && !S.live)) { S.err = M.UTF8ToString(M._viewer_set_error()) || 'no match in the file'; S.busy = false; setPost(S, true); return { err: S.err }; }
@@ -4675,12 +4696,12 @@ engCmd = async e => {   // (the set commands; every other one as before)
     else if (d.cmd === 'setCtl') {
       const S = SETM;
       if (!S) { engPost({ ev: 'ret', id: d.id, err: 'no set' }); return; }
-      if (d.op === 'pause') S.paused = !!d.on;
+      if (d.op === 'pause') { S.paused = !!d.on; if (!S.busy) setQuiet(S, S.paused); }
       else if (d.op === 'seek') await setSeek(S, d.T);
       else if (d.op === 'go') { const g = S.segs.find(x => x.index === d.i); if (g) await setSeek(S, g.from); }
       else if (d.op === 'finish') {   // (tests: match i played to its last frame unseen, every frame's checksum kept)
         const g = S.segs.find(x => x.index === d.i);
-        if (g) { await setSeek(S, g.from); while (SETM === S && S.status >= 0 && S.status < 2) { setStep(S, 600, false); await new Promise(r => setTimeout(r, 0)); } }
+        if (g) { await setSeek(S, g.from); setQuiet(S, true); while (SETM === S && S.status >= 0 && S.status < 2) { setStep(S, 600, false); await new Promise(r => setTimeout(r, 0)); } }
       }
       else if (d.op === 'next' || d.op === 'prev') {
         const at = setAt(S), cur = S.segs[S.cur];
