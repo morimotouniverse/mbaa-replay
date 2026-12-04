@@ -4433,7 +4433,20 @@ function setTimeline(S) {
 }
 // the matches' files (the asset plan of each match's characters and stage, and the select's: the build runs the select;
 // a 2-4 seat match's slots 2 / 3 too, and a four-panel match's scene 200 draws with the stock select's art, also
-// liveCssFiles'). A slot with no character (-1) has no files; a moon -1 (any) plans all three
+// liveCssFiles'). A slot with no character (-1) has no files; a moon -1 (any) plans all three.
+// Our client's own files (what a release ships beside its exe; in the bundle by tools/web/own_files_bundle.sh, read by
+// the module under <game root>/povertycaster as the native game reads them beside its exe; no part of the asset plan):
+//   povertycaster/tag/files/   the tag modes' character files, read in place of the install's in a tag match: with
+//                              every match of the modes module that has a partner (slots 2 / 3: TAG, TAG 4, 3P)
+//   povertycaster/bosses/      Neco Chaos Black G666 (Neco-Arc Chaos, 25, on the Eclipse stop, moon 9; character 27 in
+//                              the battle: web/host/boss_grid.hpp kTwins): the two small files the select's moon check
+//                              looks for with the select's files, before the session's start (the check decides
+//                              whether the wheel has that stop for every match of the session); the character's data
+//                              with a match that has it
+// The module does not report these as missed when they are not there (it reads the install's file, or offers no
+// Eclipse stop): they are put before the build, here.
+const ownFiles = re => Object.keys(man.files).filter(p => re.test(p));
+const SET_TWINS = { '25:9': { twin: 27, files: /^povertycaster\/bosses\/data\/g_chaos\./ } };
 async function setFiles(S) {
   const want = new Set();
   const sides = sl => !sl || sl[0] < 0 ? [] : sl[1] >= 0 ? [sl] : [0, 1, 2].map(m => [sl[0], m]);
@@ -4443,8 +4456,19 @@ async function setFiles(S) {
     // (a YES rematch is built from its base: the base's stage is loaded first, the players' re-rolled one over it)
     if (g.again && g.baseStage !== g.stage) for (const p of planFiles(man, { stage: g.baseStage, p1: null, p2: null })) want.add(p);
     for (const sl of [g.p1, g.p2, g.p3, g.p4]) for (const x of sides(sl)) for (const p of planFiles(man, { stage: null, p1: x, p2: null })) want.add(p);
+    if (g.modes && [g.p3, g.p4].some(sl => sl && sl[0] >= 0)) for (const p of ownFiles(/^povertycaster\/tag\/files\//)) want.add(p);
+    for (const sl of [g.p1, g.p2, g.p3, g.p4]) {
+      const t = sl && SET_TWINS[`${sl[0]}:${sl[1]}`];
+      if (!t) continue;
+      for (const p of ownFiles(t.files)) want.add(p);
+      for (const p of planFiles(man, { stage: null, p1: [t.twin, sl[1]], p2: null })) want.add(p);
+    }
   }
-  if (!S.cssIn) { S.cssIn = true; for (const p of liveCssFiles(man)) want.add(p); }
+  if (!S.cssIn) {
+    S.cssIn = true;
+    for (const p of liveCssFiles(man)) want.add(p);
+    for (const p of ownFiles(/^povertycaster\/bosses\/data\/[^/]+_\d(_c)?\.txt$/)) want.add(p);
+  }
   if (!want.size) return;
   await fetchAll(man, want, 'set: the matches\' files', true);
   setPut(S, want);
